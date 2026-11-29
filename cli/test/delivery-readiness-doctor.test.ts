@@ -160,10 +160,11 @@ describe('the portal readiness probe of delivery-workflow (#1321)', () => {
       }
     });
 
-    it('a portal older than the endpoint, or with Delivery off (404)', async () => {
+    it('delivery runs parked on the portal, or a portal older than the endpoint (404)', async () => {
       const r = await probe(reply(404));
       expect(r?.ok).toBe(true);
-      notProbed(r?.detail, 'too old to report Delivery readiness');
+      expect(r?.findings).toBeUndefined();
+      notProbed(r?.detail, 'delivery runs are parked on this portal');
     });
 
     it('the rate limit (429)', async () => {

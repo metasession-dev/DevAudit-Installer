@@ -90,7 +90,8 @@ async function probePortalReadiness(consumer: { readonly repoRoot: string; reado
     return notProbed(`the portal could not be reached: ${err instanceof Error ? clean(err.message.split(key).join('[key]')) : 'network error'}`);
   }
   if (status === 401 || status === 403) return notProbed(`the portal did not accept the viewer key (HTTP ${status}): it is revoked, expired or not this project's; 'devaudit auth viewer-key set' replaces it`);
-  if (status === 404) return notProbed('the portal is too old to report Delivery readiness, or Delivery is switched off on it');
+  // devaudit#1035: the portal answers 404 while delivery runs are parked (DELIVERY_AGENT_RUNS_ENABLED off).
+  if (status === 404) return notProbed('delivery runs are parked on this portal, or it is too old to report Delivery readiness; see docs/delivery-runs.md');
   if (status === 429) return notProbed('the portal allows this check 30 times per project per hour; try again later');
   if (status !== 200) return notProbed(`the portal answered HTTP ${status}`);
 
