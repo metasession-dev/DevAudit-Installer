@@ -12,6 +12,10 @@ All notable changes to `@metasession.co/devaudit-cli` are documented here. The C
 - **Release provenance no longer holds the runner** (#1335 D16): it checks once instead of waiting up to five minutes, which on a single self-hosted runner blocked the integration run it was waiting for. When an integration push or manual run passes, `scripts/ci-rerun-release-checks.sh` re-runs the failed checks of an open release pull request on that commit. The required-check job gains `actions: write` and `pull-requests: read` for this.
 - **The reuse artifacts are kept 7 days** (#1335 D17): `tested-tree` and `ci-results` used 90 days and could fill an account's artifact storage, which disables reuse; a pull request open longer than 7 days is merged with a full gate run.
 
+### Documentation
+
+- **DevAudit Delivery runs are marked parked** (devaudit#1016): the portal no longer starts them; customers submit feature requests in the portal and an engineer implements each. `install --delivery`, `devaudit-delivery.yml`, `devaudit delivery report` and the skill's headless rules are unchanged. `docs/delivery-runs.md` and the pages that mention delivery runs say so.
+
 ### Upgrade notes
 
 - Run `devaudit update` and merge the sync pull request. It removes the three replaced workflows when they are unmodified; a modified copy, or one the sync manifest does not record (a project with no manifest, where update deletes nothing), is kept and named in a warning, and must be deleted before merging, because it reports a second `Quality Gates`.

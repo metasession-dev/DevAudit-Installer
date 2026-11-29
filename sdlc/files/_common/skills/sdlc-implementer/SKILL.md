@@ -247,6 +247,8 @@ Do **not** update on every internal step within a phase — that just spams the 
 
 ## Headless (delivery run) rules
 
+Delivery runs are parked: the portal no longer starts them, so these rules apply only to a repository that still receives one.
+
 A **DevAudit Delivery run** has no person in the session: the portal dispatches `devaudit-delivery.yml`, which starts this skill with `claude -p`. These rules apply **instead of** every instruction below that asks a person something, and only when the prompt says `This is DevAudit delivery run <id>` or the issue body carries a `DevAudit-Run: <id>` line (the spec-intake issue writes it). In any other session this section does not apply. Report to the portal only with `devaudit delivery report` (never by hand-written HTTP); it authenticates with the agent's own portal key. See [`docs/delivery-runs.md`](https://github.com/metasession-dev/DevAudit-Installer/blob/main/docs/delivery-runs.md).
 
 1. **Tracked work only.** Phase 0 must classify the issue as **tracked**. Any other class (housekeeping, trivial, compliance-doc-only) ends the run at once: `devaudit delivery report --run <id> --phase failed --reason "not a tracked change"`, then exit non-zero. A delivery run never does housekeeping, and spends no implementation work on one.
