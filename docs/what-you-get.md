@@ -1,6 +1,6 @@
 # What you get with DevAudit
 
-This page explains, without jargon, what DevAudit adds to your software project. Prices and plans are on [devaudit.ai](https://devaudit.ai/).
+This page explains, without jargon, what DevAudit adds to your software project. Prices are at [devaudit.ai/pricing](https://devaudit.ai/pricing).
 
 ## In one paragraph
 
@@ -57,7 +57,14 @@ Starter documents for GDPR records of processing, data protection impact assessm
 
 ## Who does the work
 
-Your own team can run the process. Metasession engineers can also build changes for you: you submit a feature request in the portal, and an engineer implements it through the same stages and gates. You test the change and sign off UAT through the release approval. Either way the evidence is the same.
+There are two ways to work:
+
+- **Your own team runs it.** Your developers, or your own AI agents, follow the process, and DevAudit records the evidence.
+- **Metasession does the work for you.** Metasession engineers build each change with Claude Code in their own sessions, in your GitHub repository, in weekly sprints. Your lane sets how many points a sprint holds: Starter 1, Growth 2, Scale 4. Work is sized in points by one published rule ([devaudit.ai/how-we-size](https://devaudit.ai/how-we-size)): 1 point is up to 3 acceptance criteria in one area, 2 points is 4 to 6, and anything bigger is split.
+
+Either way, every release goes to UAT first. A person in your organisation tests it and approves it in DevAudit before it goes to production. Neither the AI nor Metasession's engineers can approve a customer's release. The evidence is the same in both cases.
+
+Projects start with a free 30-minute introduction, booked at [devaudit.ai/start](https://devaudit.ai/start) after a short brief that AI reviews.
 
 ## What DevAudit does not do
 
