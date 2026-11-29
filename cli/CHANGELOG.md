@@ -15,6 +15,7 @@ All notable changes to `@metasession.co/devaudit-cli` are documented here. The C
 ### Documentation
 
 - **DevAudit Delivery runs are marked parked** (devaudit#1016): the portal no longer starts them; customers submit feature requests in the portal and an engineer implements each. `install --delivery`, `devaudit-delivery.yml`, `devaudit delivery report` and the skill's headless rules are unchanged. `docs/delivery-runs.md` and the pages that mention delivery runs say so.
+- **New `docs/what-you-get.md`**: what a customer gets from DevAudit (the five stages, the compliance gates, the evidence, what it does not do) in plain language, for the portal's landing pages to link to.
 
 ### Upgrade notes
 
