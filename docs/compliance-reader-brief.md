@@ -2,7 +2,7 @@
 
 **Purpose:** four short questions to answer before DevAudit's next release is published. Nothing here asks you to certify anything. The wording below is shown to users in the command line tool, on the public website and in the portal, so we want a compliance professional to confirm it is fair and not an overclaim.
 
-**What DevAudit is, in one paragraph.** DevAudit is an open-source software-delivery framework (Apache-2.0) and a paid evidence portal. A project's release process produces records: who approved a release, which tests ran, what risks were accepted. DevAudit maps those records to clauses of SOC 2, ISO/IEC 27001, ISO/IEC/IEEE 29119, GDPR and the EU AI Act, and shows which clauses a project has evidence for. It measures **evidence readiness, not compliance**: it never says a project is "compliant" or "certified", and an unprovable clause is shown as "unknown", never "missing". The auditor decides what the evidence means.
+**What DevAudit is, in one paragraph.** DevAudit is a software-delivery framework and an evidence portal, both proprietary to Metasession Limited and licensed to organisations with an active subscription. A project's release process produces records: who approved a release, which tests ran, what risks were accepted. DevAudit maps those records to clauses of SOC 2, ISO/IEC 27001, ISO/IEC/IEEE 29119, GDPR and the EU AI Act, and shows which clauses a project has evidence for. It measures **evidence readiness, not compliance**: it never says a project is "compliant" or "certified", and an unprovable clause is shown as "unknown", never "missing". The auditor decides what the evidence means.
 
 **What the clause list is.** A public file per standard (`contracts/frameworks/*.json`, registry version 2026-10-30). Each clause has an ID, a short published title, DevAudit's own description of the evidence that supports it, and a rule the software can check. It does not reproduce any standard's text.
 
@@ -85,7 +85,7 @@ We decided that `SOC2.CC8.1` and `ISO27001.A.8.32` are met **only** by a release
 
 ## Question 4: no copyrighted text
 
-The registry holds **clause IDs, short published titles and DevAudit's own descriptions**, published under Apache-2.0. It does not quote or paraphrase closely any standard's body text.
+The registry holds **clause IDs, short published titles and DevAudit's own descriptions**, owned by Metasession Limited. It does not quote or paraphrase closely any standard's body text.
 
 **Do you confirm the registry reproduces no standard's copyrighted text?**  ☐ yes ☐ no, these entries should change: ________
 

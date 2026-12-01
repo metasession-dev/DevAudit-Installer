@@ -29,15 +29,17 @@ Start at the portal for the big picture:
 
 ## The CLI: `install`, `update`, `join`
 
+> Sign in first (`devaudit auth login`, or the commands on https://devaudit.ai/onboarding) so npm can reach the DevAudit registry.
+
 `npx` is the canonical invocation — zero install, always-latest. Requires Node ≥ 22. Prefer a permanent install? `npm install -g @metasession.co/devaudit-cli` once, then the short forms `devaudit install` / `devaudit update` / `devaudit join` work everywhere.
 
 | Package                                                                                                                            | Purpose                                          |
 | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| [`@metasession.co/devaudit-cli`](https://www.npmjs.com/package/@metasession.co/devaudit-cli)                                       | The `devaudit` binary                            |
-| [`@metasession.co/devaudit-core`](https://www.npmjs.com/package/@metasession.co/devaudit-core)                                     | The pure shared core of the CLI and the portal — see [`core/README.md`](./core/README.md) |
-| [`@metasession.co/devaudit-plugin-sdk`](https://www.npmjs.com/package/@metasession.co/devaudit-plugin-sdk)                         | Plugin contract types — see [`plugin-sdk/README.md`](./plugin-sdk/README.md) for authoring a plugin |
-| [`@metasession.co/devaudit-plugin-prisma`](https://www.npmjs.com/package/@metasession.co/devaudit-plugin-prisma)                   | First-party plugin — Prisma migration hooks      |
-| [`@metasession.co/devaudit-plugin-evidence-export`](https://www.npmjs.com/package/@metasession.co/devaudit-plugin-evidence-export) | First-party plugin — bulk evidence bundle export |
+| `@metasession.co/devaudit-cli`                                       | The `devaudit` binary                            |
+| `@metasession.co/devaudit-core`                                     | The pure shared core of the CLI and the portal — see [`core/README.md`](./core/README.md) |
+| `@metasession.co/devaudit-plugin-sdk`                         | Plugin contract types — see [`plugin-sdk/README.md`](./plugin-sdk/README.md) for authoring a plugin |
+| `@metasession.co/devaudit-plugin-prisma`                   | First-party plugin — Prisma migration hooks      |
+| `@metasession.co/devaudit-plugin-evidence-export` | First-party plugin — bulk evidence bundle export |
 
 Native binaries (no Node runtime) via brew / scoop / `curl | sh` are on the roadmap — file an issue if you'd find one useful for your distribution.
 
@@ -69,7 +71,7 @@ Beyond `install`/`update`/`join`, the CLI ships:
 | `devaudit status` | Show a consumer project's current framework state (synced version, onboarding checklist, pending releases). |
 | `devaudit uninstall` | Disconnect a repo from DevAudit: revokes its API key(s), removes the GitHub secrets/variables `install` wrote, and drops it from `sdlc-config.json`. Leaves branch protection and synced files in place. |
 | `devaudit bootstrap-governance` | Copy the governance starter templates into `compliance/governance/` (opt-in since v0.1.36 — see the note below). |
-| `devaudit plugin list \| install \| remove \| update` | Manage first-party/third-party CLI plugins (see [`@metasession.co/devaudit-plugin-prisma`](https://www.npmjs.com/package/@metasession.co/devaudit-plugin-prisma) and [`@metasession.co/devaudit-plugin-evidence-export`](https://www.npmjs.com/package/@metasession.co/devaudit-plugin-evidence-export) as examples). |
+| `devaudit plugin list \| install \| remove \| update` | Manage first-party/third-party CLI plugins (see `@metasession.co/devaudit-plugin-prisma` and `@metasession.co/devaudit-plugin-evidence-export` as examples). |
 | `devaudit upgrade`, `devaudit config`, `devaudit org` | Reserved — currently unimplemented stubs, tracked for a future release. Running them prints a "not implemented yet" notice rather than doing anything. |
 
 Full flag reference for any command: `devaudit <command> --help`. Natural-language prompt equivalents for AI agents: [`docs/prompts-faq.md`](./docs/prompts-faq.md).

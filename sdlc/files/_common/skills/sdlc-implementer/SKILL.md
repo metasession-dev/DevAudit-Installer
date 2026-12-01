@@ -8,7 +8,7 @@ tags: [sdlc, orchestration, compliance, automation]
 
 Take a single GitHub issue end-to-end through the Metasession SDLC. The skill **triages first** (Phase 0): it classifies the change, announces the path it will take, and routes — only a **tracked** change continues into the full execution, while housekeeping, trivial, and compliance-doc-only work is driven down its lighter path **to completion** (the skill still guides every step to merge; it just skips the tracked ceremony). For a tracked change, one command runs Phase 1 through Phase 4 unattended (with a plan-approval pause for HIGH/CRITICAL risk); the human enters the loop at the UAT review gate on the portal. On resume, the skill runs Phase 5 — merge, post-deploy smoke evidence, mark the release Released, or address change-requests and re-submit for UAT re-review.
 
-This skill is a single entry point that **routes**, not one that always runs heavy. The change-type taxonomy it routes against is the canonical table in [`change-workflows.md`](https://github.com/metasession-dev/DevAudit-Installer/blob/main/docs/change-workflows.md) (six change-types → commit-type → requirement? → path).
+This skill is a single entry point that **routes**, not one that always runs heavy. The change-type taxonomy it routes against is the canonical table in [`change-workflows.md`](https://devaudit.ai/docs/change-workflows.md) (six change-types → commit-type → requirement? → path).
 
 This is an **orchestration skill**. It drives Claude Code's native tools (`gh`, shell, the `devaudit` CLI, the portal API) through the framework's existing stage docs, and it **MUST invoke the [`e2e-test-engineer`](../e2e-test-engineer/SKILL.md) skill** for any end-to-end or visual-regression test work in Phase 2. It does not author e2e tests directly.
 
@@ -249,7 +249,7 @@ Do **not** update on every internal step within a phase — that just spams the 
 
 Delivery runs are parked: the portal no longer starts them, so these rules apply only to a repository that still receives one.
 
-A **DevAudit Delivery run** has no person in the session: the portal dispatches `devaudit-delivery.yml`, which starts this skill with `claude -p`. These rules apply **instead of** every instruction below that asks a person something, and only when the prompt says `This is DevAudit delivery run <id>` or the issue body carries a `DevAudit-Run: <id>` line (the spec-intake issue writes it). In any other session this section does not apply. Report to the portal only with `devaudit delivery report` (never by hand-written HTTP); it authenticates with the agent's own portal key. See [`docs/delivery-runs.md`](https://github.com/metasession-dev/DevAudit-Installer/blob/main/docs/delivery-runs.md).
+A **DevAudit Delivery run** has no person in the session: the portal dispatches `devaudit-delivery.yml`, which starts this skill with `claude -p`. These rules apply **instead of** every instruction below that asks a person something, and only when the prompt says `This is DevAudit delivery run <id>` or the issue body carries a `DevAudit-Run: <id>` line (the spec-intake issue writes it). In any other session this section does not apply. Report to the portal only with `devaudit delivery report` (never by hand-written HTTP); it authenticates with the agent's own portal key. See `docs/delivery-runs.md`.
 
 1. **Tracked work only.** Phase 0 must classify the issue as **tracked**. Any other class (housekeeping, trivial, compliance-doc-only) ends the run at once: `devaudit delivery report --run <id> --phase failed --reason "not a tracked change"`, then exit non-zero. A delivery run never does housekeeping, and spends no implementation work on one.
 2. **No splitting conversation.** Where Phase 1 step 4 would ask the user to split the issue, report `failed` with the reason `spec too large` and exit non-zero. Never guess a smaller scope, and never infer a bundle.
@@ -274,14 +274,14 @@ The framework uses a **develop-first** branching model: implementation lands on 
 
 ### Phase 0 — Workflow triage (classify → announce → confirm → route)
 
-Runs **first**, before any `REQ-XXX` is assigned. It decides which of the six change-types in [`change-workflows.md`](https://github.com/metasession-dev/DevAudit-Installer/blob/main/docs/change-workflows.md) applies and what will — and won't — run. This is what stops every issue defaulting to maximum ceremony.
+Runs **first**, before any `REQ-XXX` is assigned. It decides which of the six change-types in [`change-workflows.md`](https://devaudit.ai/docs/change-workflows.md) applies and what will — and won't — run. This is what stops every issue defaulting to maximum ceremony.
 
 0. **Freshness check.** Before touching the triggering issue at all: confirm this project is running the latest DevAudit-Installer templates, so the rest of this run isn't driven by stale scripts/hooks/skills.
    - Read `devaudit_synced_version` from `sdlc-config.json` (added by `devaudit update`'s version-stamp step, devaudit-installer#736). Missing entirely (never synced by a stamping-aware CLI version) counts as stale.
    - Determine the latest published version: `npm view @metasession.co/devaudit-cli version`.
    - If the stamped version is missing or older than latest:
      1. Run `npx @metasession.co/devaudit-cli update .` (same command `.devin/workflows/devaudit-update-install.md` step 3 documents for a manual update).
-     2. Review the resulting diff (`git status --short`, `git diff --stat`) — same review step as that workflow's step 4. **Also check the sync's own output for a conflicts summary (devaudit-installer#930)**: a managed file that's diverged from what devaudit last wrote is left untouched, with the fresh template content written to a sibling `<path>.devaudit-new` and the conflict reported rather than silently overwritten or silently skipped. Resolve every reported conflict following the review process in https://github.com/metasession-dev/DevAudit-Installer/blob/main/docs/sync-conflict-review.md (list, diff, classify each path, act, verify with a second `update` and `devaudit doctor`'s `sync-conflicts` check, and record each path's outcome in the PR description) before opening the Lightweight PR below — an unresolved conflict left for a later run only compounds, since the next sync reports the same file again.
+     2. Review the resulting diff (`git status --short`, `git diff --stat`) — same review step as that workflow's step 4. **Also check the sync's own output for a conflicts summary (devaudit-installer#930)**: a managed file that's diverged from what devaudit last wrote is left untouched, with the fresh template content written to a sibling `<path>.devaudit-new` and the conflict reported rather than silently overwritten or silently skipped. Resolve every reported conflict following the review process in docs/sync-conflict-review.md (list, diff, classify each path, act, verify with a second `update` and `devaudit doctor`'s `sync-conflicts` check, and record each path's outcome in the PR description) before opening the Lightweight PR below — an unresolved conflict left for a later run only compounds, since the next sync reports the same file again.
      3. This is a template/tooling sync — classify it as `chore:` and drive it through the **Lightweight path** below to completion (branch, gates, commit, PR, merge to `$INTEGRATION_BRANCH`) on its own, exactly as that workflow's step 5 hands off, before doing anything else.
      4. Only once that housekeeping sync has merged, continue to step 1 below for the originally requested work.
    - If `npm view` fails (offline, registry unreachable, rate-limited), log a warning and proceed to step 1 without blocking — this is a courtesy check, not a hard gate; some consumers run air-gapped.
@@ -1019,7 +1019,7 @@ Plus one process risk surfaced explicitly in the principles below (rubber-stampi
 
 ## References
 
-- [`change-workflows.md`](https://github.com/metasession-dev/DevAudit-Installer/blob/main/docs/change-workflows.md) — the canonical change-type taxonomy and the pickup-time **Workflow triage** decision Phase 0 runs against.
+- [`change-workflows.md`](https://devaudit.ai/docs/change-workflows.md) — the canonical change-type taxonomy and the pickup-time **Workflow triage** decision Phase 0 runs against.
 - [`references/compliance-constraints.md`](./references/compliance-constraints.md) — the six architectural constraints + the process risk, audited per framework.
 - [`references/call-graph.md`](./references/call-graph.md) — sub-skill invocation map; what `sdlc-implementer` calls and when.
 - [`references/change-request-loop.md`](./references/change-request-loop.md) — Phase 5 change-request flow in detail, including portal-state semantics.
@@ -1028,4 +1028,4 @@ Plus one process risk surfaced explicitly in the principles below (rubber-stampi
 - [`SKILLS.md`](../../../../SKILLS.md) — skill contract and conventions for the framework.
 - Portal: `docs/implementing-an-sdlc-issue.md` — the user-facing walkthrough this skill automates. (Lives in the portal repo, currently private; the synced framework copy at `sdlc/files/_common/implementing-an-sdlc-issue.md` is the consumer-visible equivalent.)
 - Portal: `docs/standards-coverage.md` — which SDLC artefacts satisfy which compliance clauses. (Same: portal repo, currently private.)
-- [`metasession-dev/DevAudit-Installer#29`](https://github.com/metasession-dev/DevAudit-Installer/issues/29) — the umbrella issue tracking this skill's delivery.
+- `metasession-dev/DevAudit-Installer#29` — the umbrella issue tracking this skill's delivery.

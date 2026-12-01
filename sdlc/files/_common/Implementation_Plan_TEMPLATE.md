@@ -121,7 +121,7 @@ When **`sdlc-implementer` does not invoke `e2e-test-engineer` at all** (no UI-fa
 
 - **`@e2e-deferred: <rationale>`** — REPLACE one-line reason. Example: "No UI-facing files touched by this REQ's diff (`services/financial-report-service.ts` only) — no e2e/visual-regression surface exists to test."
 
-The corresponding per-REQ evidence artefact is `compliance/evidence/REQ-XXX/e2e-scope-decision.md` (evidence type `e2e_scope_decision`), produced at Stage 3 — see `e2e-test-engineer/SKILL.md` Phase 7 and `sdlc-implementer/SKILL.md` Phase 3. That artefact is what lets the DevAudit portal's production-review page distinguish "E2E deliberately not needed" from "E2E evidence genuinely missing" ([DevAudit-Installer#737](https://github.com/metasession-dev/DevAudit-Installer/issues/737)).
+The corresponding per-REQ evidence artefact is `compliance/evidence/REQ-XXX/e2e-scope-decision.md` (evidence type `e2e_scope_decision`), produced at Stage 3 — see `e2e-test-engineer/SKILL.md` Phase 7 and `sdlc-implementer/SKILL.md` Phase 3. That artefact is what lets the DevAudit portal's production-review page distinguish "E2E deliberately not needed" from "E2E evidence genuinely missing" (DevAudit-Installer#737).
 
 ## 5. Threat model + security considerations
 

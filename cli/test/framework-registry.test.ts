@@ -140,7 +140,8 @@ describe('the public content rules (M4)', () => {
 
   it('docs/framework-registry.md states the licence and the contribution rules', async () => {
     const doc = await fs.readFile(join(ROOT, 'docs', 'framework-registry.md'), 'utf-8');
-    expect(doc).toContain('Apache-2.0');
+    expect(doc).toContain('proprietary to Metasession Limited');
+    expect(doc).not.toMatch(/Apach[e]/);
     expect(doc).toContain('Licensing of contributions');
     expect(doc).toContain('HIGH risk');
     for (const field of ['edition', 'idEdition', 'note', 'equivalents2022']) expect(doc).toContain(`\`${field}\``);

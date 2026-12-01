@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check-no-private-links.test.sh — tests for check-no-private-links.sh (DevAudit-Installer#1128).
+# check-no-private-links.test.sh — tests for check-no-private-links.sh (DevAudit-Installer#1128, #1346).
 
 set -uo pipefail
 
@@ -43,9 +43,17 @@ expect_fail "a root link followed by a quote" "url: \"$P\""
 expect_fail "a root link followed by a space" "see $P for more"
 expect_fail "a root link at the end of the line" "see $P"
 expect_fail "a link in a synced template" "Reference: $P/blob/main/docs/x.md" "sdlc/files/_common/github/pull_request_template.md"
+I='https://github.com/metasession-dev/DevAudit-Installer'
+expect_fail "a link to this repository in a synced template" "Reference: $I/blob/main/docs/x.md" "sdlc/files/_common/github/pull_request_template.md"
+expect_fail "an issue link to this repository in a skill" "see [#12]($I/issues/12)" "sdlc/files/_common/skills/x/SKILL.md"
+expect_fail "a link to this repository in CLI source" "'$I/issues/1'" "cli/src/commands/stub.ts"
+expect_fail "this repository's root link in a shipped file" "see $I for more" "sdlc/SKILLS.md"
 
 echo "things that must pass"
-expect_pass "this repository's own links" "see https://github.com/metasession-dev/DevAudit-Installer/blob/main/docs/framework-registry.md"
+expect_pass "this repository's own links in a document that does not ship" "see $I/blob/main/docs/framework-registry.md"
+expect_pass "this repository's links in a test" "$I/issues/1" "cli/test/x.test.ts"
+expect_pass "the package metadata repository url" "\"url\": \"$I\"" "sdlc/package.json"
+expect_pass "a public document link and an issue as text" "see https://devaudit.ai/docs/onboarding.md and devaudit-installer#12" "sdlc/files/_common/x.md"
 expect_pass "the portal's public site" "see https://devaudit.ai/"
 expect_pass "the repository named without a link" "the repo metasession-dev/devaudit is private"
 expect_pass "a historical record" "see $P/pull/413" "docs/issues/old.md"

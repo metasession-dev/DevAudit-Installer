@@ -32,7 +32,7 @@ When reporting, please include:
 
 ## Supported versions
 
-As of v1.0, packages are published to npm under `@metasession.co/`. The latest `1.x` release receives security fixes; upgrade with `npx @metasession.co/devaudit-cli@latest update` (or your package manager's equivalent) to stay covered. Pre-1.0 (`0.x`) releases are no longer supported.
+As of v1.0, packages are published under `@metasession.co/` to the DevAudit package registry (sign in first with `devaudit auth login`; see https://devaudit.ai/onboarding). The latest `1.x` release receives security fixes; upgrade with `npx @metasession.co/devaudit-cli@latest update` (or your package manager's equivalent) to stay covered. Pre-1.0 (`0.x`) releases are no longer supported.
 
 ## Disclosure
 

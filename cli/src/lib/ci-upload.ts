@@ -263,7 +263,7 @@ export async function probeBaseUrlDrift(baseUrl: string): Promise<string | null>
     return (
       `DEVAUDIT_BASE_URL host '${oldHost}' redirects to '${newHost}'. ` +
       `Rotate the DEVAUDIT_BASE_URL secret to the new host to avoid silent breakage ` +
-      `(uploads still succeed this run). Ref: https://github.com/metasession-dev/DevAudit-Installer/issues/143`
+      `(uploads still succeed this run). Ref: devaudit-installer#143`
     );
   } catch {
     return null;

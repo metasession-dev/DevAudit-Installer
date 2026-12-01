@@ -149,7 +149,7 @@ Two patterns recur across the shipped skills and are worth following deliberatel
 
 ## Skills on the roadmap
 
-No concrete candidates are queued. A `unit-test-engineer` counterpart to `e2e-test-engineer` is the most likely next skill, but it lands only when day-to-day work repeatedly surfaces the pain and the orchestrator demonstrably needs it as a separable component. Tracking: [`metasession-dev/DevAudit-Installer#29`](https://github.com/metasession-dev/DevAudit-Installer/issues/29).
+No concrete candidates are queued. A `unit-test-engineer` counterpart to `e2e-test-engineer` is the most likely next skill, but it lands only when day-to-day work repeatedly surfaces the pain and the orchestrator demonstrably needs it as a separable component. Tracking: `metasession-dev/DevAudit-Installer#29`.
 
 ## When to make a skill vs. when to keep something in a stage doc
 

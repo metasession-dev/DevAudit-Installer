@@ -42,4 +42,4 @@ npm test
 
 ## Licence
 
-Apache-2.0, like the rest of this repository.
+Proprietary, like the rest of this repository: see [`LICENSE`](./LICENSE).
