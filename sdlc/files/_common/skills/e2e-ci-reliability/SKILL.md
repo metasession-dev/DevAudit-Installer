@@ -54,6 +54,8 @@ Also consider, independent of the specific failure that triggered the review:
 - **DB connection pool sizing** and **in-memory application-cache invalidation** under sustained write load — both contribute to degradation over a long single-process run and are worth checking during any reliability review, not only after a symptom appears.
 - **Test-tier rebalancing** — if a regression tier has grown large enough to need sharding, that's also a signal to ask whether all of it needs to run on every full-regression trigger, or whether release-blocking tests belong in the already-fast, already-warmed critical tier instead.
 
+A suite that is slow rather than unreliable (long queue, a step that dominates the job, work repeated per commit) is `ci-cycle-time`'s territory; it hands worker-count and shard changes back here. Read `references/worker-counts.md` before raising Playwright `workers` on a suite that shares a database or a login.
+
 **Never recommend switching E2E to a production build to dodge cold-compile latency.** Serving a production build turns on framework-level production-only optimizations (e.g. Next.js Link prefetching) that can silently break `waitForLoadState('networkidle')`-based waits suite-wide — a known bad trade, not a clean win. See `references/reliability-fixes.md` for the detail.
 
 ### Phase 5 — Implement and verify

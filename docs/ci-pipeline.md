@@ -81,6 +81,10 @@ A pull request from `hotfix/*` or `fix/hotfix-*` into the release branch runs th
 - The plan checks out with full history on every run.
 - The runner needs `git`, `jq`, `python3`, `gh` and `curl` ([self-hosted-runner-ci.md](./self-hosted-runner-ci.md)).
 
+## When it is slow
+
+Where the time goes (queue, the slowest steps, a report-only step that cannot fail the job, the same tier run per commit, a shared runner, Playwright workers, documentation-only pull requests) is measured by `scripts/ci-cycle-report.sh` and ranked by the `ci-cycle-time` skill; `devaudit doctor`'s `ci-cycle` check names the cheap signs. The skill never edits configuration: the keys it recommends (`report_only_e2e_enabled`, `report_only_e2e_projects`, `release_gate_tier`, `scheduled_full_regression`, `paths_ignore`, `runner`) are applied through `devaudit-configure`.
+
 ## Upgrading from the earlier layout
 
 The next `devaudit update` rewrites `ci.yml` and removes `ci-status-fallback.yml`, `quality-gates-provenance.yml` and `feature-e2e.yml` (and their `-<target>` variants).
