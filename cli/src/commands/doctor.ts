@@ -31,6 +31,7 @@ import { deliveryWorkflowCheck, type DeliveryWorkflowDeps } from './doctor-deliv
 import { cliVersionCheck, type CliVersionDeps } from './doctor-version.js';
 import { pullRequestGatesCheck } from './doctor-gates.js';
 import { ciPipelineCheck } from './doctor-ci-pipeline.js';
+import { ciCycleCheck, type CiCycleDeps } from './doctor-ci-cycle.js';
 import type { Gap } from '@metasession.co/devaudit-core';
 import { commitsInRange, refExists, reqHasCommits } from '../lib/req-commits.js';
 
@@ -51,6 +52,8 @@ export interface DoctorOptions {
   readonly configDeps?: ConfigCheckDeps;
   /** Test seam for the #1099 `credentials` check (no network in tests). */
   readonly credentialsDeps?: CredentialsDeps;
+  /** Test seam for the #1351 `ci-cycle` check (gh runner). */
+  readonly ciCycleDeps?: CiCycleDeps;
   /** Test seam for the #1098 `agent-permissions` check (no reads of the real home in tests). */
   readonly agentPermissionsDeps?: Partial<AgentPermissionsDeps>;
   /** Test seam for the #1116 WP8 checks (portal reads, gh runner, test groups). */
@@ -860,6 +863,8 @@ export async function collectDoctorState(options: DoctorOptions = {}, scope: { r
     ...(consumer ? [await timed('pull-request-gates', async () => pullRequestGatesCheck(consumer))] : []),
     // DevAudit-Installer#1335: what is left of the CI layout before the single pipeline; non-gating.
     ...(consumer ? [await timed('ci-pipeline', () => ciPipelineCheck(consumer))] : []),
+    // DevAudit-Installer#1351: report-only steps, one Playwright worker, one runner for many workflows; non-gating.
+    ...(consumer ? [await timed('ci-cycle', () => ciCycleCheck(consumer, options.ciCycleDeps, { skipLive: scope.skipDurations }))] : []),
   ];
   // DevAudit-Installer#1116 WP15: runs after test-tiers and preset-drift and reads their result.
   const onboardingChecks: readonly CheckResult[] = consumer

@@ -62,6 +62,17 @@ Framework- and tracker-agnostic. Not for unit/component/API-only or performance 
 
 An incident found outside a tracked run doesn't have to go through the issue-filing path first — `e2e-test-engineer` can file the incident report directly ("this regression isn't tied to an open issue, file it as an incident") and skip straight to the incident-export flow described in [`incident-export.md`](incident-export.md).
 
+## Slow CI: queue, slowest steps, repeated work — `ci-cycle-time`
+
+- "CI is slow"
+- "why did this PR take so long"
+- "queue time"
+- "PR waiting for CI"
+- "how do we shorten releases"
+- "review our pipeline"
+
+Measures where the time goes (it runs `scripts/ci-cycle-report.sh`), ranks the fixes by minutes saved and risk, and on your approval hands config changes to `devaudit-configure`. Read-only; not for a spec that fails or flakes (`e2e-ci-reliability`). `devaudit doctor` names the cheap signs under `ci-cycle`.
+
 ## Test data: seed, reset, teardown, drift — `e2e-test-data`
 
 - "set up the test data"

@@ -1,7 +1,7 @@
 ---
 name: devaudit-configure
-description: Walk the operator through checking and changing this repo's DevAudit settings in `sdlc-config.json` — where production deploys (railway, vercel, custom for AWS/self-hosted), the production URL secret and access-gated probe header, custom deploy settings (deploy_command, deploy_secrets, deployed_sha_url, deploy_trigger), runner/CI keys, and the E2E test tiers and release gate (release_gate_tier, post_deploy_full_regression, scheduled_full_regression, test_runner, test_tier_*, test_feature_command) and where the tests get their data (Q18 to Q21: e2e_data_isolation, e2e_seed_paths, e2e_seed_command, e2e_reset_command, e2e_preflight_command, e2e_leak_check_command, e2e_max_skipped, feature_e2e_projects) — using `devaudit doctor` to find what disagrees with the repo's real setup and `devaudit configure` to validate and apply each change, then regenerating the workflows with `devaudit update` on a fix branch. Use when the operator says "configure devaudit", "change our preset", "we have no tests yet", "we deploy on Vercel, not Railway", "doctor says the host is wrong", "set up the production URL", "our prod is behind Vercel protection", "we deploy to AWS / our own servers", "change the CI runner", "which tests gate the release", "run the full regression before merge", "set up our test tiers", "doctor says the release gate is too slow", "check our devaudit config", or after adopting a new devaudit version. Do NOT use for implementing a tracked change (that's `sdlc-implementer`), for editing generated workflows by hand (they are overwritten on sync), or for handling secret values (the operator types them into `devaudit configure secret`).
-version: 1.3.0
+description: Walk the operator through checking and changing this repo's DevAudit settings in `sdlc-config.json` — where production deploys (railway, vercel, custom for AWS/self-hosted), the production URL secret and access-gated probe header, custom deploy settings (deploy_command, deploy_secrets, deployed_sha_url, deploy_trigger), runner/CI keys, and the E2E test tiers and release gate (release_gate_tier, post_deploy_full_regression, scheduled_full_regression, test_runner, test_tier_*, test_feature_command) and where the tests get their data (Q18 to Q21: e2e_data_isolation, e2e_seed_paths, e2e_seed_command, e2e_reset_command, e2e_preflight_command, e2e_leak_check_command, e2e_max_skipped, feature_e2e_projects) — using `devaudit doctor` to find what disagrees with the repo's real setup and `devaudit configure` to validate and apply each change, then regenerating the workflows with `devaudit update` on a fix branch. Use when the operator says "configure devaudit", "change our preset", "we have no tests yet", "we deploy on Vercel, not Railway", "doctor says the host is wrong", "set up the production URL", "our prod is behind Vercel protection", "we deploy to AWS / our own servers", "change the CI runner", "which tests gate the release", "run the full regression before merge", "set up our test tiers", "doctor says the release gate is too slow", "check our devaudit config", "apply the CI cycle-time changes" (what `ci-cycle-time` recommends), or after adopting a new devaudit version. Do NOT use for implementing a tracked change (that's `sdlc-implementer`), for editing generated workflows by hand (they are overwritten on sync), or for handling secret values (the operator types them into `devaudit configure secret`).
+version: 1.4.0
 tags:
   - configuration
   - onboarding
@@ -125,6 +125,22 @@ Commit `sdlc-config.json` and the regenerated files on the fix branch, with a me
 ### 8. Mention the agent permission rules, once
 
 If `devaudit doctor` reports `agent-permissions` as missing rules, tell the operator in one sentence that `devaudit agent-permissions apply` (documented in `docs/agent-permissions.md`) adds the recommended rules that keep agent sessions away from their personal access token to their user settings after a confirmation, and that running it is their choice. Never run it for them. Never edit their agent settings (`.claude/settings.json`, `~/.claude/settings.json`) yourself and never write the credential folder rules for them.
+
+## CI cycle time
+
+When `ci-cycle-time` (or the operator) has chosen changes that make CI faster, apply the config-only ones here, one at a time, through steps 3 to 7. Show the minutes the report expects each to save next to the dry run, and name what each stops catching.
+
+| Change | Command | Effect |
+| --- | --- | --- |
+| Remove the report-only authenticated E2E step | `devaudit configure set report_only_e2e_enabled false` | `ci.yml` loses the seed step and the step; `e2e_projects` stays |
+| Run fewer report-only projects | `devaudit configure set report_only_e2e_projects smoke` (a project the gating step does not run) | the step runs only those |
+| Choose which tier blocks a release | `devaudit configure set release_gate_tier critical` | the release PR runs that tier |
+| Move the full pack to nightly | `devaudit configure set scheduled_full_regression "0 3 * * *"` | a scheduled run; never release evidence |
+| Skip a second full run after deploy | `devaudit configure set post_deploy_full_regression false` | only when the release gate already ran the full pack |
+| Skip the gates for documentation paths | `devaudit configure set paths_ignore <whole list>` | the plan job skips them (the value replaces the list) |
+| Use another runner label | `devaudit configure set runner <label>` | every workflow's `runs-on` |
+
+Then `devaudit update` on the fix branch and `devaudit doctor`; its `ci-cycle` check should no longer list the finding. Playwright `workers`, sharding and runner capacity are not configuration keys: they go to `e2e-ci-reliability` or the infrastructure owner. After the PR merges, ask for a rerun of `ci-cycle-time` on the next pull request to confirm the saving.
 
 ## What this skill does not do
 

@@ -268,6 +268,42 @@ export const CHECK_EXPLANATIONS: Readonly<Record<string, GapExplanation>> = {
     why: 'A change under a documentation path that paths_ignore does not cover starts ci.yml on push, and on a pull request when docs-only skipping is on. A bare *.md pattern matches only the repository root in a GitHub path filter, so markdown in a folder needs **/*.md as well.',
     guidance: 'Add the patterns the finding names with `devaudit configure set paths_ignore <the whole list>` (it replaces the list), then run `devaudit update`.',
   },
+  // DevAudit-Installer#1351
+  'ci-cycle': {
+    title: 'CI may take longer than it needs to',
+    why: 'Feedback on a pull request should arrive in 10 to 15 minutes. A step that cannot fail the job, the same tests run twice, one Playwright worker, or one runner shared by many workflows each add minutes to every change, and the cost is paid on every pull request and merge.',
+    guidance: 'Use the `ci-cycle-time` skill: it measures where the time goes (`scripts/ci-cycle-report.sh`), ranks the fixes by minutes saved and risk, and hands the chosen changes to `devaudit-configure` or `e2e-ci-reliability`.',
+  },
+  'ci-cycle:report-only-duplicates': {
+    title: 'The report-only E2E step repeats tests the gate already ran',
+    why: 'The report-only authenticated E2E step runs a project that the gating E2E step also runs, so those tests run twice on every pull request and merge, and the second run can never fail the job.',
+    guidance: 'Limit it to the projects the gating step does not run with `devaudit configure set report_only_e2e_projects <projects>`, or remove the step with `devaudit configure set report_only_e2e_enabled false`.',
+  },
+  'ci-cycle:playwright-workers-1': {
+    title: 'Playwright runs with one worker in CI',
+    why: 'With `workers` set to 1 the suite runs one spec file at a time. On a runner with several cores the rest sit idle; a suite that is safe to run in parallel finishes in a fraction of the time.',
+    guidance: 'Raise it one step at a time (2, then 4), running the tier twice at each step; the `e2e-ci-reliability` skill (references/worker-counts.md) covers suites that share a database.',
+  },
+  'ci-cycle:report-only-share': {
+    title: 'A report-only step is a large share of the gating job',
+    why: 'A step that cannot fail the job still holds the runner for its whole duration, on every pull request and merge. When it is over a quarter of the job it is the biggest single cost of the gate, for information only.',
+    guidance: 'Decide whether it earns its time: remove it, move it to a nightly run with an owner, or promote it to a gate. The `ci-cycle-time` skill estimates the minutes each choice saves.',
+  },
+  'ci-cycle:report-only-unreviewed': {
+    title: 'The report-only step keeps failing and nothing happens',
+    why: 'The step failed in several recent runs while the job passed. A failure that blocks nothing and that nobody reads costs the time of the step and protects nothing; defects it finds reach the integration branch unseen.',
+    guidance: 'Give its failures an owner and a deadline, or promote it to a gate once stable, or remove it with `devaudit configure set report_only_e2e_enabled false`.',
+  },
+  'ci-cycle:single-runner': {
+    title: 'One runner serves many workflows',
+    why: 'A self-hosted runner runs one job at a time. When many workflows use its label, a long regression, deploy or nightly run makes the next pull request gate wait in the queue, sometimes longer than the gate itself takes.',
+    guidance: 'Register a second runner with the label, give heavy workflows their own label, or move the nightly run to a quiet hour with `devaudit configure set scheduled_full_regression`.',
+  },
+  'ci-cycle:setup-runner-wait': {
+    title: 'Jobs wait in "Set up runner" while nothing else of this repository runs',
+    why: 'Several repositories can share one self-hosted runner host, and the host\'s job-started hook takes a host-wide lock, so a job of one repository can wait there for the jobs of the others. The wait shows as time in "Set up runner" before the first real step, not as queue time, and adding runners for this repository does not shorten it.',
+    guidance: 'The lock is a runner-host change tracked outside DevAudit (docs/self-hosted-runner-ci.md, "Job isolation"). Meanwhile the `ci-cycle-time` skill can list which light jobs (status fallback, evidence upload, release registration) could run on a GitHub-hosted runner so they stop competing for it.',
+  },
   // DevAudit-Installer#1265
   'cli-version': {
     title: 'The devaudit CLI or this project\'s last sync is behind the latest published version',

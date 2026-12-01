@@ -22,7 +22,7 @@ export interface ConfigCheckDeps {
 }
 
 export const PROBE_HEADER_SECRET = 'DEVAUDIT_PROBE_HEADER';
-const GITHUB_HOSTED = /^(ubuntu|windows|macos)-/;
+export const GITHUB_HOSTED = /^(ubuntu|windows|macos)-/;
 
 async function defaultProbe(url: string): Promise<number | null> {
   try {
@@ -193,26 +193,30 @@ export function customDeployCheck(host: string, cfg: Record<string, unknown>, se
   return { name, ok: true, detail: `deploy_command set; ${verify}`, suspectedOrigin: 'consumer-drift' };
 }
 
+/** The runner label CI resolves to (`runner`, or for `self-hosted` the CI_RUNNER_LABEL variable) and how it was read. */
+export async function resolveRunnerLabel(repoRoot: string, cfg: Record<string, unknown>, gh: GhRunner): Promise<{ readonly label: string; readonly how: string }> {
+  const runner = typeof cfg['runner'] === 'string' && cfg['runner'].trim() !== '' ? (cfg['runner'] as string) : 'self-hosted';
+  if (runner !== 'self-hosted') return { label: runner, how: `runner: ${runner}` };
+  const vars = await gh(['variable', 'list', '--json', 'name,value'], repoRoot);
+  let repoLabel: string | undefined;
+  if (vars.exitCode === 0) {
+    try {
+      repoLabel = (JSON.parse(vars.stdout) as Array<{ name: string; value: string }>).find((v) => v.name === 'CI_RUNNER_LABEL')?.value;
+    } catch {
+      // treat as unset
+    }
+  }
+  return {
+    label: repoLabel && repoLabel !== '' ? repoLabel : 'github-ci',
+    how: repoLabel
+      ? `runner: self-hosted -> CI_RUNNER_LABEL=${repoLabel}`
+      : 'runner: self-hosted -> CI_RUNNER_LABEL not set on the repo (an organization value may apply), defaulting to github-ci',
+  };
+}
+
 export async function ciRunnerCheck(repoRoot: string, cfg: Record<string, unknown>, gh: GhRunner): Promise<CheckResult> {
   const name = 'ci-runner';
-  const runner = typeof cfg['runner'] === 'string' && cfg['runner'].trim() !== '' ? (cfg['runner'] as string) : 'self-hosted';
-  let label = runner;
-  let how = `runner: ${runner}`;
-  if (runner === 'self-hosted') {
-    const vars = await gh(['variable', 'list', '--json', 'name,value'], repoRoot);
-    let repoLabel: string | undefined;
-    if (vars.exitCode === 0) {
-      try {
-        repoLabel = (JSON.parse(vars.stdout) as Array<{ name: string; value: string }>).find((v) => v.name === 'CI_RUNNER_LABEL')?.value;
-      } catch {
-        // treat as unset
-      }
-    }
-    label = repoLabel && repoLabel !== '' ? repoLabel : 'github-ci';
-    how = repoLabel
-      ? `runner: self-hosted -> CI_RUNNER_LABEL=${repoLabel}`
-      : 'runner: self-hosted -> CI_RUNNER_LABEL not set on the repo (an organization value may apply), defaulting to github-ci';
-  }
+  const { label, how } = await resolveRunnerLabel(repoRoot, cfg, gh);
   if (label === 'github-ci' || GITHUB_HOSTED.test(label)) {
     return { name, ok: true, detail: `${how} (GitHub-hosted)`, suspectedOrigin: 'consumer-drift' };
   }
