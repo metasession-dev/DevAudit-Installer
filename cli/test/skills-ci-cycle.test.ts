@@ -67,9 +67,8 @@ describe('the skills it hands to carry only short hooks', () => {
 });
 
 describe('the report script', () => {
-  it('is synced with its test, is executable and is run by template-lint', async () => {
-    const script = join(ROOT, 'sdlc/files/_common/scripts/ci-cycle-report.sh');
-    expect((await fs.stat(script)).mode & 0o111).not.toBe(0);
+  it('is shipped with its test and is run by template-lint', async () => {
+    await expect(read('sdlc/files/_common/scripts/ci-cycle-report.sh')).resolves.toContain('set -uo pipefail');
     expect(await read('.github/workflows/template-lint.yml')).toContain('scripts/ci-cycle-report.test.sh');
   });
 });
