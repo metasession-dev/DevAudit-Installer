@@ -34,7 +34,7 @@ describe('the ci-cycle-time skill', () => {
 
   it('its practices cover the findings the skill must surface unprompted, with real config keys', async () => {
     const practices = await read(`${SKILL}/references/practices.md`);
-    for (const finding of ['report-only', 'workers', 'one runner serves many workflows', 'every event', 'Documentation or evidence-only', 'nightly', 'flaky']) expect(practices.toLowerCase()).toContain(finding.toLowerCase());
+    for (const finding of ['report-only', 'workers', 'one runner serves many workflows', 'every event', 'Documentation or evidence-only', 'nightly', 'flaky', 'Set up runner', 'GitHub-hosted']) expect(practices.toLowerCase()).toContain(finding.toLowerCase());
     const keys = await read('cli/src/lib/repo-config-keys.ts');
     for (const key of ['report_only_e2e_enabled', 'report_only_e2e_projects', 'release_gate_tier', 'post_deploy_full_regression', 'scheduled_full_regression', 'paths_ignore', 'runner', 'e2e_regression_timeout_minutes']) {
       expect(practices, key).toContain(key);

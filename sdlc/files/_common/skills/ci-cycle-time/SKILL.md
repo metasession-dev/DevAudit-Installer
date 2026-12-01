@@ -29,7 +29,7 @@ If the operator asks about one pull request, also read its checks (`gh pr checks
 
 For the run or PR in question, then for the sample, split elapsed time into:
 
-1. **Queue** (`runs[].queueMinutes`): time waiting for a runner. If it is the larger part, the problem is runner capacity or contention, not the tests.
+1. **Waiting**, in two parts: `queueMinutes` (created to started: waiting for a runner) and `setupMinutes` (started to the first real step: waiting in "Set up runner"). A large `queueMinutes` is runner capacity or contention. A large `setupMinutes` with `otherRunsDuringSetup` 0 is not this repository's own queue: several repositories share a runner host (`hostServices` lists the runner services on this machine and what each serves) and its job-started hook takes a host-wide lock, so jobs of different repositories wait for each other; more runners for this repository do not help. If either is the larger part, the problem is not the tests.
 2. **Run** (`runs[].runMinutes`), by step (`latestJob.steps`): the slowest steps and their share.
 3. **Gating vs report-only**: a step flagged `reportOnly` (or `continue-on-error`) can never fail the PR. Its minutes buy information only; check `reportOnlyFailed` for whether anyone acts on it, and whether `config.report_only_e2e_projects` (default `e2e_projects`) repeats projects the gating E2E step already ran.
 4. **Repetition** (`repeats`): the same commit tested by several workflows, or the same tier at the PR, the integration push, the release PR, the post-deploy run and the nightly run.
@@ -54,6 +54,7 @@ For each change the operator approves:
 - Playwright `workers`, sharding, warm-up or a flaky tier: invoke `e2e-ci-reliability`; for a shared-database suite read its worker-count reference first.
 - A step to promote to a gate, or a slow spec to split: `e2e-test-engineer`.
 - More or autoscaled runners, a merge queue or release train: infrastructure; write it up as a recommendation with the evidence and an owner, do not attempt it here.
+- A host-wide lock wait: the fix is a runner-host change tracked outside DevAudit (`docs/self-hosted-runner-ci.md`, "Job isolation"); name the runs and minutes as evidence. Where the project accepts hosted minutes, light jobs (status fallback, evidence upload, release registration) can run on a GitHub-hosted runner so they stop competing for the lock; recommend it as an option, never as a requirement.
 
 After the change merges, rerun Phase 1 on the next PR and report the before and after.
 

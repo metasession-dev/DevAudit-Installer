@@ -299,6 +299,11 @@ export const CHECK_EXPLANATIONS: Readonly<Record<string, GapExplanation>> = {
     why: 'A self-hosted runner runs one job at a time. When many workflows use its label, a long regression, deploy or nightly run makes the next pull request gate wait in the queue, sometimes longer than the gate itself takes.',
     guidance: 'Register a second runner with the label, give heavy workflows their own label, or move the nightly run to a quiet hour with `devaudit configure set scheduled_full_regression`.',
   },
+  'ci-cycle:setup-runner-wait': {
+    title: 'Jobs wait in "Set up runner" while nothing else of this repository runs',
+    why: 'Several repositories can share one self-hosted runner host, and the host\'s job-started hook takes a host-wide lock, so a job of one repository can wait there for the jobs of the others. The wait shows as time in "Set up runner" before the first real step, not as queue time, and adding runners for this repository does not shorten it.',
+    guidance: 'The lock is a runner-host change tracked outside DevAudit (docs/self-hosted-runner-ci.md, "Job isolation"). Meanwhile the `ci-cycle-time` skill can list which light jobs (status fallback, evidence upload, release registration) could run on a GitHub-hosted runner so they stop competing for it.',
+  },
   // DevAudit-Installer#1265
   'cli-version': {
     title: 'The devaudit CLI or this project\'s last sync is behind the latest published version',

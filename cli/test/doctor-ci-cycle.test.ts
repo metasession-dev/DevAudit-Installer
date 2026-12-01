@@ -36,7 +36,7 @@ const job = (total: number, reportOnly: number, conclusion = 'success') => ({
 });
 
 /** A fake gh answering `gh api <path>` from a table keyed by the path's tail, and `variable list` with a runner label. */
-function fakeGh(opts: { readonly jobs?: Record<number, unknown>; readonly runIds?: number[]; readonly runners?: unknown; readonly workflows?: number; readonly fail?: boolean }): GhRunner {
+function fakeGh(opts: { readonly windows?: unknown[]; readonly jobs?: Record<number, unknown>; readonly runIds?: number[]; readonly runners?: unknown; readonly workflows?: number; readonly fail?: boolean }): GhRunner {
   return async (args) => {
     if (opts.fail) return { exitCode: 1, stdout: '' };
     if (args[0] === 'variable') return { exitCode: 0, stdout: JSON.stringify([{ name: 'CI_RUNNER_LABEL', value: 'example-ci' }]) };
@@ -44,6 +44,7 @@ function fakeGh(opts: { readonly jobs?: Record<number, unknown>; readonly runIds
     if (path.includes('/workflows/ci.yml/runs')) return { exitCode: 0, stdout: JSON.stringify({ workflow_runs: (opts.runIds ?? [1]).map((id) => ({ id })) }) };
     const m = /\/actions\/runs\/(\d+)\/jobs/.exec(path);
     if (m) return { exitCode: 0, stdout: JSON.stringify(opts.jobs?.[Number(m[1])] ?? job(40, 31)) };
+    if (path.endsWith('/actions/runs?per_page=100')) return { exitCode: 0, stdout: JSON.stringify({ workflow_runs: opts.windows ?? [] }) };
     if (path.includes('/actions/runners')) return { exitCode: 0, stdout: JSON.stringify(opts.runners ?? { runners: [] }) };
     if (path.includes('/actions/workflows?')) return { exitCode: 0, stdout: JSON.stringify({ workflows: Array.from({ length: opts.workflows ?? 0 }, () => ({ state: 'active' })) }) };
     return { exitCode: 1, stdout: '' };
@@ -79,6 +80,33 @@ describe('the ci-cycle doctor check (#1351): static findings', () => {
     for (const text of ['workers: process.env.CI ? 4 : undefined,', 'workers: 10,', 'fullyParallel: true,']) {
       expect(subjects(await ciCycleCheck({ repoRoot: await repo({ 'playwright.config.ts': text }), cfg: {} }, { gh }))).toEqual([]);
     }
+  });
+});
+
+/** A 40 minute job that spent `setup` minutes between its start and its first real step. */
+const waitJob = (setup: number) => ({
+  jobs: [{ started_at: at(0), completed_at: at(40), conclusion: 'success', steps: [
+    { name: 'Set up job', conclusion: 'success', started_at: at(0), completed_at: at(0) },
+    { name: 'Checkout', conclusion: 'success', started_at: at(setup), completed_at: at(40) },
+  ] }],
+});
+
+describe('the ci-cycle doctor check (#1351): the host-wide runner lock', () => {
+  const cfg = { e2e_projects: ['critical'] };
+  const other = { id: 2, run_started_at: at(-30), updated_at: at(5) };
+
+  it('reports a long Set up runner wait while nothing else of the repository ran', async () => {
+    const r = await ciCycleCheck({ repoRoot: await repo(), cfg }, { gh: fakeGh({ jobs: { 1: waitJob(20) }, windows: [{ id: 1, run_started_at: at(-1), updated_at: at(40) }] }) });
+    expect(subjects(r)).toEqual(['setup-runner-wait']);
+    expect(r.findings![0]!.detail).toContain('longest 20 min');
+    expect(r.findings![0]!.remediation!.plan.join(' ')).toContain('GitHub-hosted');
+  });
+
+  it('stays quiet when another run of the repository was active, the wait was short, or there is no step to measure to', async () => {
+    const busy = await ciCycleCheck({ repoRoot: await repo(), cfg }, { gh: fakeGh({ jobs: { 1: waitJob(20) }, windows: [{ id: 1, run_started_at: at(-1), updated_at: at(40) }, other] }) });
+    expect(subjects(busy)).toEqual([]);
+    expect(subjects(await ciCycleCheck({ repoRoot: await repo(), cfg }, { gh: fakeGh({ jobs: { 1: waitJob(2) }, windows: [] }) }))).toEqual([]);
+    expect(subjects(await ciCycleCheck({ repoRoot: await repo(), cfg }, { gh: fakeGh({ jobs: { 1: job(40, 4) }, windows: [] }) }))).toEqual([]);
   });
 });
 
@@ -127,7 +155,7 @@ describe('the ci-cycle doctor check (#1351): live findings', () => {
 
 describe('the ci-cycle explanations (#1351)', () => {
   it('every finding has an explanation that names the skill or its fix', async () => {
-    for (const subject of ['report-only-duplicates', 'playwright-workers-1', 'report-only-share', 'report-only-unreviewed', 'single-runner']) {
+    for (const subject of ['report-only-duplicates', 'playwright-workers-1', 'report-only-share', 'report-only-unreviewed', 'single-runner', 'setup-runner-wait']) {
       const e = CHECK_EXPLANATIONS[`ci-cycle:${subject}`];
       expect(e, subject).toBeDefined();
       expect(e!.guidance.length).toBeGreaterThan(40);

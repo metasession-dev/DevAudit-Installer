@@ -17,6 +17,8 @@ import { GITHUB_HOSTED, resolveRunnerLabel } from './doctor-config.js';
  *  - `report-only-unreviewed` (live): the report-only step failed in at least 3 of the last 10 runs, so its failures
  *    are being ignored.
  *  - `single-runner` (live): one runner carries the CI label while 5 or more workflows are active.
+ *  - `setup-runner-wait` (live): a run waited over 3 minutes in "Set up runner" while no other run of the repository was
+ *    active, which points at the runner host's host-wide job lock shared by several repositories.
  *
  * The live findings read the last completed runs of ci.yml and the runner list through `gh api`; without `gh`, or
  * when `skipLive` is set (a re-check), only the static ones run.
@@ -38,6 +40,7 @@ const SHARE_MIN_SECONDS = 300;
 const UNREVIEWED_MIN_FAILURES = 3;
 const SAMPLE_RUNS = 10;
 const SINGLE_RUNNER_MIN_WORKFLOWS = 5;
+const SETUP_WAIT_SECONDS = 180;
 
 interface Step {
   readonly name: string;
@@ -68,8 +71,17 @@ async function ghJson<T>(gh: GhRunner, cwd: string, path: string): Promise<T | n
   }
 }
 
+interface Gating {
+  readonly jobSeconds: number;
+  readonly reportOnlySeconds: number;
+  readonly reportOnlyFailed: boolean;
+  /** The job's start, and when its first step after "Set up job" began (null when it has none): the wait between is "Set up runner". */
+  readonly started: string | null;
+  readonly setupEnd: string | null;
+}
+
 /** The longest job of a run, with the seconds of its report-only steps and whether one of them failed. */
-function gatingJob(jobs: readonly Job[]): { readonly jobSeconds: number; readonly reportOnlySeconds: number; readonly reportOnlyFailed: boolean } | null {
+function gatingJob(jobs: readonly Job[]): Gating | null {
   let best: { jobSeconds: number; job: Job } | null = null;
   for (const job of jobs) {
     if (job.conclusion === 'skipped') continue;
@@ -82,6 +94,8 @@ function gatingJob(jobs: readonly Job[]): { readonly jobSeconds: number; readonl
     jobSeconds: best.jobSeconds,
     reportOnlySeconds: steps.reduce((sum, st) => sum + (seconds(st.started_at, st.completed_at) ?? 0), 0),
     reportOnlyFailed: steps.some((st) => st.conclusion === 'failure'),
+    started: best.job.started_at,
+    setupEnd: (best.job.steps ?? []).find((st) => st.name !== 'Set up job' && st.started_at)?.started_at ?? null,
   };
 }
 
@@ -162,6 +176,28 @@ export async function ciCycleCheck(
           remediation: guidance('assign-report-only-owner', 'Give the report-only failures an owner, or remove the step', [
             SKILL,
             'promote the step to a gate once stable, move it to the nightly run with someone who reads it, or devaudit configure set report_only_e2e_enabled false',
+          ]),
+        });
+      }
+
+      // A long wait in "Set up runner" while nothing else of this repository ran is not this repository's queue: the
+      // runner host's job-started hook takes a host-wide lock, so jobs of other repositories on the host go first.
+      const windows = (await ghJson<{ workflow_runs?: Array<{ id: number; run_started_at?: string; updated_at?: string }> }>(gh, repoRoot, 'repos/{owner}/{repo}/actions/runs?per_page=100'))?.workflow_runs ?? [];
+      const hostWaits: number[] = [];
+      gating.forEach((g, i) => {
+        const wait = g === null ? null : seconds(g.started, g.setupEnd);
+        if (g === null || wait === null || wait < SETUP_WAIT_SECONDS) return;
+        const busy = windows.some((w) => w.id !== ids[i] && w.run_started_at && w.updated_at && Date.parse(w.run_started_at) <= Date.parse(g.setupEnd!) && Date.parse(w.updated_at) >= Date.parse(g.started!));
+        if (!busy) hostWaits.push(wait);
+      });
+      if (hostWaits.length > 0) {
+        findings.push({
+          subject: 'setup-runner-wait',
+          detail: `${hostWaits.length} of the last ${gating.length} runs of ci.yml waited over ${SETUP_WAIT_SECONDS / 60} minutes in "Set up runner" (longest ${minutes(Math.max(...hostWaits))}) while no other run of this repository was active. Several repositories share a self-hosted runner host and its job-started hook takes a host-wide lock, so their jobs wait for each other; adding runners for this repository does not help.`,
+          remediation: guidance('move-light-jobs-off-the-host', 'Stop light jobs competing for the host-wide lock', [
+            SKILL,
+            'the lock is a runner-host change tracked outside DevAudit (docs/self-hosted-runner-ci.md, "Job isolation")',
+            'optional: run light or docs-only jobs (status fallback, evidence upload, release registration) on a GitHub-hosted runner, where hosted minutes are acceptable',
           ]),
         });
       }

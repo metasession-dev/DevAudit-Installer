@@ -58,11 +58,14 @@ put 'actions_runs_101_jobs_per_page_100' <<'JSON'
 JSON
 put 'actions_runs_100_jobs_per_page_100' <<'JSON'
 {"jobs":[{"name":"Quality Gates","created_at":"2026-12-01T14:00:00Z","started_at":"2026-12-01T14:01:00Z","completed_at":"2026-12-01T14:21:00Z","conclusion":"success","steps":[
+ {"name":"Set up job","conclusion":"success","started_at":"2026-12-01T14:01:00Z","completed_at":"2026-12-01T14:01:05Z"},
  {"name":"Authenticated E2E (report-only)","conclusion":"success","started_at":"2026-12-01T14:05:00Z","completed_at":"2026-12-01T14:15:00Z"}]}]}
 JSON
 put 'actions_runs_per_page_100' <<'JSON'
 {"workflow_runs":[
- {"head_sha":"aaaaaaaaaaaa","name":"CI Pipeline","event":"pull_request"},
+ {"id":101,"run_started_at":"2026-12-01T15:24:00Z","updated_at":"2026-12-01T17:21:12Z","head_sha":"aaaaaaaaaaaa","name":"CI Pipeline","event":"pull_request"},
+ {"id":100,"run_started_at":"2026-12-01T14:00:00Z","updated_at":"2026-12-01T14:21:00Z","head_sha":"bbbbbbbbbbbb","name":"CI Pipeline","event":"push"},
+ {"id":999,"run_started_at":"2026-12-01T14:02:00Z","updated_at":"2026-12-01T14:03:00Z","head_sha":"cccccccccccc","name":"Other","event":"push"},
  {"head_sha":"aaaaaaaaaaaa","name":"Feature In-Scope E2E","event":"pull_request"},
  {"head_sha":"bbbbbbbbbbbb","name":"CI Pipeline","event":"push"}]}
 JSON
@@ -88,6 +91,14 @@ export default defineConfig({
 });
 TS
 
+# fake systemctl: two runner services, of two repositories, on this host
+cat > "$BIN/systemctl" <<'SH'
+#!/usr/bin/env bash
+echo "actions.runner.example-org-app-one.runner-a.service loaded active running GitHub Actions Runner (x)"
+echo "actions.runner.example-org-app-two.runner-b.service loaded active running GitHub Actions Runner (y)"
+SH
+chmod +x "$BIN/systemctl"
+
 run() { (cd "$REPO" && PATH="$BIN:$PATH" REPOSITORY=o/r "$@" bash "$SCRIPT_DIR/ci-cycle-report.sh"); }
 OUT="$(run env)"
 
@@ -101,6 +112,10 @@ check "the second run's successful report-only step is not a failure" "false" "$
 check "the report-only step is flagged with its minutes" "31.2" "$(printf '%s' "$OUT" | jq '.latestJob.steps[] | select(.reportOnly) | .minutes')"
 check "the report-only step share of the job" "0.78" "$(printf '%s' "$OUT" | jq '.latestJob.steps[] | select(.reportOnly) | .share')"
 check "steps without times are left out" "4" "$(printf '%s' "$OUT" | jq '.latestJob.steps | length')"
+check "waiting for a runner and waiting in setup are separate numbers" "77:0" "$(printf '%s' "$OUT" | jq -r '.runs[0] | "\(.queueMinutes):\(.setupMinutes)"')"
+check "a setup wait is measured to the first step after Set up job" "1:4" "$(printf '%s' "$OUT" | jq -r '.runs[1] | "\(.queueMinutes):\(.setupMinutes)"')"
+check "another run active during that wait is counted" "1" "$(printf '%s' "$OUT" | jq '.runs[1].otherRunsDuringSetup')"
+check "no other run during a setup means 0" "0" "$(printf '%s' "$OUT" | jq '.runs[0].otherRunsDuringSetup')"
 check "a commit run by two workflows is listed" "aaaaaaa:2" "$(printf '%s' "$OUT" | jq -r '.repeats.commitsRunMoreThanOnce[0] | "\(.sha):\(.runs)"')"
 check "runner busy state and labels" "true:example-ci" "$(printf '%s' "$OUT" | jq -r '.runners.list[0] | "\(.busy):\(.labels[1])"')"
 check "only active workflows are counted" "3" "$(printf '%s' "$OUT" | jq '.runners.activeWorkflows')"
@@ -108,6 +123,7 @@ check "a documentation-only pull request is recognised" "7:true" "$(printf '%s' 
 check "only the keys that decide CI cost are copied" "e2e_projects,release_gate_tier,runner" "$(printf '%s' "$OUT" | jq -r '.config | keys | join(",")')"
 check "the Playwright workers line is reported" "2: workers: process.env.CI ? 1 : undefined," "$(printf '%s' "$OUT" | jq -r '.playwright.workers[0]')"
 check "the Playwright projects are listed" "smoke,critical" "$(printf '%s' "$OUT" | jq -r '.playwright.projects | join(",")')"
+check "the repositories the host's runner services serve" "example-org-app-one,example-org-app-two" "$(printf '%s' "$OUT" | jq -r '[.hostServices[].serves] | join(",")')"
 check "nothing was unreadable, so no notes" "0" "$(printf '%s' "$OUT" | jq '.notes | length')"
 
 echo "an unreadable call is a note, never a failure"
