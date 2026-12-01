@@ -63,7 +63,7 @@ With `--yes`, `install` runs non-interactively from an existing `sdlc-config.jso
 6. **Issue a project-scoped API key** named `Onboarding-issued` (idempotent — won't re-issue if one already exists; will warn). This key carries the `uploader` role — write access to evidence upload and release status for this one project — and is consumed **only by CI**; never export it locally, never hand it to an agent (see [`permissions-and-tokens-reference.md`](./credentials.md) for why).
    - **Your own viewer key** is issued by default (`viewer:<your email>:<hostname>`, read-only) and saved in the DevAudit config folder, never in the repo or a repo secret. Opt out with `--no-viewer-key`; see [`credentials.md`](./credentials.md).
 7. **Set GitHub secrets** via `gh secret set`:
-   - `DEVAUDIT_API_KEY` (the just-issued uploader key)
+   - `DEVAUDIT_API_KEY` (the just-issued uploader key; mandatory since #1346: with it unset, `Quality Gates` and the release approval check fail)
    - The production URL secret (e.g. `META_AGENT_PROD_URL`)
 
    (`DEVAUDIT_USER_TOKEN` — the PAT itself — is **not** written as a repo secret; devaudit-installer#912 removed that, since nothing in generated CI ever consumed it. It stays exactly where Step 2 put it: your local `devaudit auth login` cache or exported env var.)

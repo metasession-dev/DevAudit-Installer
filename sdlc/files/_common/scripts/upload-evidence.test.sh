@@ -600,6 +600,31 @@ RC18="$(run_declare_upload "$D18" --declare-requirements '')"
 [ "$RC18" = "0" ] && { echo "  PASS: an empty declaration still uploads"; PASS=$((PASS + 1)); } || { echo "  FAIL: an empty declaration exited $RC18"; FAIL=$((FAIL + 1)); }
 assert_not_contains "an empty declaration adds no field" 'declaredRequirementIds' "$D18/upload.log"
 
+# DevAudit-Installer#1346 — a 402 (no active subscription) prints the portal's message as an error line; the exit
+# behaviour is the same as for any other failed upload.
+D19="$WORK/case19-402"
+make_fixture "$D19"
+cat > bin/curl <<'EOF'
+#!/usr/bin/env bash
+OUT_FILE=""; URL=""; ARGS=("$@")
+for ((i=0; i<${#ARGS[@]}; i++)); do
+  case "${ARGS[$i]}" in
+    -o) OUT_FILE="${ARGS[$((i+1))]}" ;;
+    http://*|https://*) URL="${ARGS[$i]}" ;;
+  esac
+done
+if [[ "$URL" == *"/api/health" ]]; then printf '200 '; exit 0; fi
+[ -n "$OUT_FILE" ] && printf '{"error":"payment_required","message":"Your DevAudit subscription has ended."}' > "$OUT_FILE"
+printf '402'
+EOF
+chmod +x bin/curl
+set +e
+PATH="$D19/bin:$PATH" bash "$HELPER" fixture-project REQ-091 test_report evidence.txt --release v2026.07.13 --environment uat --category test_report > "$D19/stdout.log" 2>&1
+RC19=$?
+set -e
+assert_contains "a 402 prints the portal's message as an error line" '::error::Your DevAudit subscription has ended.' "$D19/stdout.log"
+[ "$RC19" != "0" ] && { echo "  PASS: a 402 still fails the upload (exit $RC19)"; PASS=$((PASS + 1)); } || { echo "  FAIL: a 402 exited 0"; FAIL=$((FAIL + 1)); }
+
 echo ""
 echo "=== upload-evidence.test.sh: $PASS passed, $FAIL failed ==="
 if [ "$FAIL" -gt 0 ]; then

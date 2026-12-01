@@ -81,6 +81,23 @@ A pull request from `hotfix/*` or `fix/hotfix-*` into the release branch runs th
 - The plan checks out with full history on every run.
 - The runner needs `git`, `jq`, `python3`, `gh` and `curl` ([self-hosted-runner-ci.md](./self-hosted-runner-ci.md)).
 
+## Subscription check
+
+DevAudit is subscription-only (DevAudit-Installer#1346). The `plan` job starts with the step `Check DevAudit subscription` (`scripts/check-entitlement.sh`), which asks the portal `GET <base url>/api/entitlement` with the target's API key. Because `Quality Gates` fails when `plan` does not succeed, nothing else in `ci.yml` changes. The base URL is `devaudit.base_url` in `sdlc-config.json`, else the `DEVAUDIT_BASE_URL` secret.
+
+| Condition | Result |
+| --- | --- |
+| The API key secret is empty | fails: set the secret (`devaudit install`, or `gh secret set`) |
+| No base URL | fails: set `devaudit.base_url` |
+| The host is not `devaudit.ai` or a subdomain (a self-hosted portal) | passes with a warning; its subscription is not checked here |
+| No answer, a timeout or HTTP 5xx | passes with a warning; the check runs again on the next run, so an outage on our side never blocks a merge |
+| HTTP 401 or 403 | fails: the key is invalid, expired or revoked |
+| HTTP 200 and `entitled` | passes; a trial adds its end date to the message |
+| HTTP 200 and not `entitled` | fails with the portal's message |
+| Anything else (402, 404, other 4xx, an unreadable answer) | fails: is the portal up to date? |
+
+The release approval check has no bootstrap pass any more: an unset API key secret, or a project the portal does not know, fails with instructions (`devaudit install`). A 402 from an evidence upload prints the portal's message as an error line.
+
 ## When it is slow
 
 Where the time goes (queue, the slowest steps, a report-only step that cannot fail the job, the same tier run per commit, a shared runner, Playwright workers, documentation-only pull requests) is measured by `scripts/ci-cycle-report.sh` and ranked by the `ci-cycle-time` skill; `devaudit doctor`'s `ci-cycle` check names the cheap signs. The skill never edits configuration: the keys it recommends (`report_only_e2e_enabled`, `report_only_e2e_projects`, `release_gate_tier`, `scheduled_full_regression`, `paths_ignore`, `runner`) are applied through `devaudit-configure`.

@@ -25,7 +25,7 @@ This repo carries **two** observable surfaces, both specified here:
 
 **2026-09-20 partial update (#828):** added/updated `REQ-CLI-DOCTOR-004/005`, `REQ-FRAMEWORK-ADAPTER-015`, `REQ-FRAMEWORK-CIYML-015..018`, `REQ-FRAMEWORK-VALIDATE-004`, `REQ-FRAMEWORK-E2EREGRESSION-001` — covering `#813`, `#814`, `#815`, `#817` (DevAudit-Installer half only), `#819`, `#820`, `#821`, `#826`. This was a **scoped** update (that specific set of recent PRs), **not** the full gap-analysis audit `#828` also offered as an option — the 101-commits-since-2026-08-01 gap that audit describes remains open for everything outside this list. Also flagged, not fixed: `REQ-FRAMEWORK-CIYML-014`'s index entry has no matching body section, and `REQ-FRAMEWORK-CIYML-013`'s body heading doesn't match its index description — pre-existing inconsistencies, found while inserting `CIYML-015..018` nearby, left for the next full audit rather than guessed at here.
 
-**2026-12-01 update (#1346 WP1):** subscription-only licence. Added `REQ-FRAMEWORK-LICENCE-001` (proprietary licence, public-docs allowlist, links to this repository removed from shipped files, `check-no-private-links.sh` extended) and the specified-not-yet-built `REQ-FRAMEWORK-ENTITLEMENT-001`, `-002`, `REQ-CLI-ENTITLEMENT-001` and `REQ-FRAMEWORK-DISTRIBUTION-001` (WP2 to WP4). The framework registry is no longer described as open or under the earlier open licence.
+**2026-12-01 update (#1346 WP1):** subscription-only licence. Added `REQ-FRAMEWORK-LICENCE-001` (proprietary licence, public-docs allowlist, links to this repository removed from shipped files, `check-no-private-links.sh` extended) and the specified-not-yet-built `REQ-FRAMEWORK-ENTITLEMENT-001`, `-002`, `REQ-CLI-ENTITLEMENT-001` and `REQ-FRAMEWORK-DISTRIBUTION-001` (WP2 to WP4; WP2 built `ENTITLEMENT-001` and `-002`). The framework registry is no longer described as open or under the earlier open licence.
 
 **2026-12-01 update (#1351):** CI cycle time. Added `REQ-SKILL-CICYCLE-001` (the read-only `ci-cycle-time` skill, under 150 lines, with its hooks in `devaudit-configure`, `e2e-ci-reliability` and `sdlc-implementer`), `REQ-FRAMEWORK-CICYCLE-001` (the `scripts/ci-cycle-report.sh` collection script) and `REQ-CLI-DOCTOR-040` (the non-gating `ci-cycle` doctor check). `doctor --json` `onboarding` gains one entry, `ci-cycle`, after `ci-pipeline` (additive). The §3 total was not recounted by this change (the stated 435 was already behind the `#### REQ-` headings).
 
@@ -1054,7 +1054,7 @@ dependencies (tier 3) — which is exactly the coverage the current unit-only su
 | REQ-FRAMEWORK-VALIDATION-006 | close-out-reconcile.yml catches a missed release-closed dispatch on a daily schedule (#786)                                                                 | Should   | `sdlc/files/ci/close-out-reconcile.yml.template`                                                                              |
 | REQ-FRAMEWORK-APPROVAL-001   | check-release-approval.yml runs as the PR-to-main merge gate                                                                                                | Must     | `sdlc/files/ci/check-release-approval.yml.template`                                                                           |
 | REQ-FRAMEWORK-APPROVAL-002   | Gate blocks merge unless the resolved tracked release is approved (a portal `deferred` release fails with a specific message); a fully declared standalone housekeeping promotion is governed by its explicit exception | Must     | `sdlc/files/ci/check-release-approval.yml.template`                                                                           |
-| REQ-FRAMEWORK-APPROVAL-003   | Bootstrap mode passes the gate on the introducing PR                                                                                                        | Must     | `sdlc/files/ci/check-release-approval.yml.template`                                                                           |
+| REQ-FRAMEWORK-APPROVAL-003   | No bootstrap pass: an unset API key secret or an unknown project fails the gate (#1346 D3; was bootstrap mode, #301) | Must     | `sdlc/files/ci/check-release-approval.yml.template`                                                                           |
 | REQ-FRAMEWORK-APPROVAL-004   | Gate links the PR to the release and posts a portal link comment                                                                                            | Should   | `sdlc/files/ci/check-release-approval.yml.template`                                                                           |
 | REQ-FRAMEWORK-APPROVAL-005   | PR is linked to the release before the approval gate fails (#973)                                                                                           | Should   | `sdlc/files/ci/check-release-approval.yml.template`                                                                           |
 | REQ-FRAMEWORK-POSTDEPLOY-001 | post-deploy-prod.yml runs read-only prod verification on push to main                                                                                       | Should   | `sdlc/files/ci/post-deploy-prod.yml.template`                                                                                 |
@@ -2301,17 +2301,16 @@ Command registration: `cli/src/index.ts` (`main`). Installer-root / template-sou
 #### REQ-FRAMEWORK-ENTITLEMENT-001 — The CI subscription check (#1346 D2, WP2)
 
 - **Priority:** Must.
-- **Status:** specified in #1346; implemented in WP2.
 - **Source:** `sdlc/files/_common/scripts/check-entitlement.sh`; `sdlc/files/ci/fragments/plan-job.yml.template`.
-- **Given** a `ci.yml` run **Then** the `plan` job calls `GET <base url>/api/entitlement` with the target's API key (base URL from `sdlc-config.json` `devaudit.base_url`, else the secret); entitled passes; an empty key, an empty base URL, a 401, a 402 (reads `message ?? error`) or `entitled: false` fails with an instruction; no answer, a timeout or a 5xx passes with a warning. Because `plan` failing fails `Quality Gates`, nothing else in `ci.yml` changes.
-- **Fixtures/env:** `check-entitlement.test.sh` (stubbed `curl`).
+- **Given** a `ci.yml` run **Then** the `plan` job calls `GET <base url>/api/entitlement` with the target's API key (base URL from `sdlc-config.json` `devaudit.base_url`, else the secret); entitled passes; an empty key, an empty base URL, a 401, a 402 (reads `message ?? error`) or `entitled: false` fails with an instruction; a base URL whose host is not `devaudit.ai` or a subdomain (a self-hosted portal) passes with a warning and is not called; no answer, a timeout or a 5xx passes with a warning. Because `plan` failing fails `Quality Gates`, nothing else in `ci.yml` changes.
+- **Fixtures/env:** `sdlc/files/_common/scripts/check-entitlement.test.sh` (stubbed `curl`, 23 cases); `cli/test/ci-pipeline-layout.test.ts` (the step in every stack and per target, with the target's secret name).
 
 #### REQ-FRAMEWORK-ENTITLEMENT-002 — The release approval gate has no bootstrap pass (#1346 D3, WP2)
 
 - **Priority:** Must.
-- **Status:** specified in #1346; implemented in WP2.
 - **Source:** `sdlc/files/ci/check-release-approval.yml.template`.
-- **Given** the approval check **Then** an unset API key secret, and a project that both endpoints answer 404 for, fail with instructions instead of passing.
+- **Given** the approval check **Then** an unset API key secret, and a project that both endpoints answer 404 for, fail with instructions instead of passing; the `BOOTSTRAP_MODE` variable and its step conditions are gone. A 402 from an evidence upload (`upload-evidence.sh`, `ci-upload.ts`) prints the portal's `message ?? error` before failing as before.
+- **Fixtures/env:** `cli/test/release-approval-gate-behavior.test.ts`; `upload-evidence.test.sh`; `cli/test/ci-upload-402.test.ts`.
 
 #### REQ-CLI-ENTITLEMENT-001 — The CLI knows the subscription (#1346 D4, WP3)
 
@@ -4709,20 +4708,20 @@ Area codes: FRAMEWORK-CIYML (ci.yml quality gates + evidence job), FRAMEWORK-EVI
 #### REQ-FRAMEWORK-APPROVAL-002 — Gate blocks merge unless the resolved release is approved
 
 - **Priority:** Must — the load-bearing blocking behaviour of the entire compliance flow.
-- **Source:** `sdlc/files/ci/check-release-approval.yml.template` steps `Resolve current release` (`if: BOOTSTRAP_MODE != 'true'`; derives prefix via `derive-release-version.sh`, polls `GET ${BASE}/api/ci/releases/resolve?projectSlug=…&versionPrefix=…` up to 6× × 10s; reads `.latest.status`) and `Enforce release approval` (runs after the PR-link steps, #973); passes only when status ∈ `{uat_approved, prod_review, prod_approved, released}`; every other status fails with `::error::` exit 1 — the portal vocabulary being `draft`, `uat_review`, `uat_changes_requested`, `uat_rejected`, `uat_approved`, `released`, `superseded` and `deferred`, with a specific message for `deferred` (parked, not approved; resume it in the portal or promote it through a successor release that lists it under `Absorbed predecessor releases`, #980).
+- **Source:** `sdlc/files/ci/check-release-approval.yml.template` steps `Resolve current release` (derives prefix via `derive-release-version.sh`, polls `GET ${BASE}/api/ci/releases/resolve?projectSlug=…&versionPrefix=…` up to 6× × 10s; reads `.latest.status`) and `Enforce release approval` (runs after the PR-link steps, #973); passes only when status ∈ `{uat_approved, prod_review, prod_approved, released}`; every other status fails with `::error::` exit 1 — the portal vocabulary being `draft`, `uat_review`, `uat_changes_requested`, `uat_rejected`, `uat_approved`, `released`, `superseded` and `deferred`, with a specific message for `deferred` (parked, not approved; resume it in the portal or promote it through a successor release that lists it under `Absorbed predecessor releases`, #980).
 - **Preconditions / inputs:** A registered release (from ci.yml `register-release`); a reviewer has approved in the portal.
 - **Given** a PR to main with a resolvable release **When** the release status is approved (`uat_approved`+) **Then** the gate passes and merge is allowed; **When** the status is unapproved (e.g. `draft`, `uat_review`, `uat_rejected`; `uat_pending` was a stale name and is not a portal status) **Then** the gate fails and merge is blocked. **When** no release resolves after 6 attempts **Then** `::error::No release found … Push to develop first` + exit 1.
 - **Error paths:** Race with `register-release` handled by the 6×10s retry; no release = hard fail.
 - **Fixtures/env:** Portal stub returning each status value (including `deferred`, asserting the specific message and a failing gate); assert pass/fail per status. `deferred` must never be in the approved set (`cli/test/release-lifecycle-workflows.test.ts`).
 
-#### REQ-FRAMEWORK-APPROVAL-003 — Bootstrap mode passes the gate on the introducing PR
+#### REQ-FRAMEWORK-APPROVAL-003 — The gate has no bootstrap pass (#301, replaced by #1346 D3)
 
-- **Priority:** Must — without it the first PR introducing the framework could never merge (#301).
-- **Source:** `sdlc/files/ci/check-release-approval.yml.template` step `Resolve DevAudit base URL`: missing `DEVAUDIT_API_KEY` → `::notice::` + `BOOTSTRAP_MODE=true` + exit 0; project probe `GET /api/ci/projects/<slug>` — 404 cross-checked against `/api/ci/releases/resolve?versionPrefix=v`: both 404 → bootstrap (gate passes); resolve 2xx while projects 404 → `::error::` fail-closed (portal bug, #74/#75); 401/403 → fail.
-- **Preconditions / inputs:** First framework-introducing PR (no API key yet, or project not yet auto-created).
-- **Given** the gate **When** the API key secret is unset OR the project 404s on both endpoints **Then** `BOOTSTRAP_MODE=true`, the gate passes, and the resolve/link/SHA steps are skipped (`if: BOOTSTRAP_MODE != 'true'`). **When** the projects endpoint 404s but releases/resolve confirms the project (2xx) **Then** the gate fails closed (avoids silently bypassing four-eyes).
+- **Priority:** Must — a gate that passes without DevAudit would let a lapsed or never-onboarded project merge unchecked.
+- **Source:** `sdlc/files/ci/check-release-approval.yml.template` step `Resolve DevAudit base URL`: a missing `DEVAUDIT_API_KEY` is `::error::` and exit 1; project probe `GET /api/ci/projects/<slug>` — 404 cross-checked against `/api/ci/releases/resolve?versionPrefix=v`: both 404 → `::error::DevAudit has no project '<slug>'. Run 'devaudit install' to create it.` and exit 1; resolve 2xx while projects 404 → `::error::` fail-closed (portal bug, #74/#75); 401/403 → invalid key, exit 1.
+- **Preconditions / inputs:** `devaudit install` has created the project and set the secret (it does both).
+- **Given** the gate **When** the API key secret is unset OR the project 404s on both endpoints **Then** the gate fails with instructions. Before #1346 the gate passed in `BOOTSTRAP_MODE` for the PR that introduced the framework; the variable and its step conditions are gone.
 - **Error paths:** 401/403 on either probe → invalid key → exit 1; unexpected codes → exit 1.
-- **Fixtures/env:** Portal stub with/without project; with/without API key.
+- **Fixtures/env:** `cli/test/release-approval-gate-behavior.test.ts` (portal stub with and without the project, with and without the key).
 
 #### REQ-FRAMEWORK-APPROVAL-004 — Gate links the PR to the release and posts a portal link comment
 
@@ -4929,7 +4928,7 @@ Area codes: FRAMEWORK-CIYML (ci.yml quality gates + evidence job), FRAMEWORK-EVI
 - **Two distinct "missing-evidence fails the job" mechanisms** via `UPLOAD_FAILURES` (CIYML-008 gate+screenshot loop; EVIDENCE-006 E2E loop) — a portal 400 (e.g. mis-named screenshot) turns the release PR red rather than silently warning.
 - **Node ci.yml resolves `sdlc-config.json` `devaudit.base_url` first and falls back to the deprecated repository variable `DEVAUDIT_BASE_URL`.** Registration and evidence upload skip with a visible warning only when neither source is configured.
 - **Python ci.yml uploads SAST/dep as `audit_log`** (not the precise `sast_report`/`dependency_audit` types the node ci.yml uses post-#370) — the python template predates that refinement, so the portal's SAST vs Dependency panels may show identical content for python consumers (the exact bug #387 fixed for node).
-- **Bootstrap fail-closed cross-check** (APPROVAL-003): a projects-endpoint 404 that releases/resolve contradicts (2xx) FAILS the gate rather than bootstrapping — explicitly preferring a hard stop over silently bypassing four-eyes (#74/#75).
+- **Bootstrap fail-closed cross-check** (APPROVAL-003): a projects-endpoint 404 that releases/resolve contradicts (2xx) FAILS the gate — explicitly preferring a hard stop over silently bypassing four-eyes (#74/#75).
 - **Python register-release uses a different version-derivation** (bare-date + `nextSequenceVersion` from the portal) than node's `derive-release-version.sh` (REQ-tag), so python consumers' release identity is date-sequence-based, not REQ-based.
 - **SDLC-stage dimension is shell-only.** The `--sdlc-stage` flag and `sdlcStage` multipart field exist only in `scripts/upload-evidence.sh`; the CLI `push` command (`ci-upload.ts`) does NOT send `sdlcStage`. CI templates all use the shell script (not the CLI), so stage stamping works in CI but not via `devaudit push`.
 - **Feature-E2E evidence is display-only.** The feature E2E job of `ci.yml` uploads with `origin=feature` metadata; the portal must NOT count this as release/UAT evidence (pre-merge guard, issue #174). This is a portal-side contract — the installer only sets the metadata.
@@ -5467,7 +5466,7 @@ Behaviours below are **implicit, possibly unintended, or divergent from stated i
 ### A.5 Operational notes
 
 - **Failed CI gates still upload evidence** (`if: always() && !cancelled()`, `gateStatus=failed`) — deliberate (devaudit#96/#132); `status=failed` is the audit trail.
-- **`check-release-approval` is fail-closed:** a projects-404 contradicted by a `releases/resolve` 2xx **fails** the gate rather than bootstrapping — preferring a hard stop over bypassing four-eyes.
+- **`check-release-approval` is fail-closed:** a projects-404 contradicted by a `releases/resolve` 2xx **fails** the gate — preferring a hard stop over bypassing four-eyes.
 - **Release deferral is a three-layer state (#956, ADR-002).** The ticket's `Release intent` field is the sole declaration; RTM `DEFERRED` is the repo-side status; the portal `deferred` state is portal-owned and admin-only (session or personal access token; deployed with devaudit#895). The portal does not write back into the ticket, so a mismatch is possible and is diagnosed by `doctor` (D1-D8) and repaired by `doctor --fix`. Deferred tickets stay in `pending-releases/`; there is no `deferred-releases/` directory. Declared bundles remain Node-template only.
 - **`status` and `compliance-validation` check different doc subsets** — `status` inspects 2 of 6 stage docs + all 5 rule files (not Tier-1); `validation` warns on the three `Test_*` Tier-1 docs only.
 

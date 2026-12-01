@@ -72,6 +72,18 @@ describe('the rendered ci.yml (#1335)', { timeout: 300_000 }, () => {
       expect(planEnv['RELEASE_BRANCH']).toBe(release);
       expect(planEnv['TEST_RUNNER']).toBe(extra['test_runner'] === 'pytest' ? 'pytest' : 'playwright');
       expect(planEnv['REQUIRED_CHECK_NAME']).toBe('Quality Gates');
+      // DevAudit-Installer#1346 D2: the subscription check is a step of the plan job, after checkout and before the plan
+      const steps = ci.jobs['plan']!.steps!;
+      const names = steps.map((s) => s['name'] ?? s['uses']);
+      expect(names.indexOf('Check DevAudit subscription')).toBeGreaterThan(0);
+      expect(names.indexOf('Check DevAudit subscription')).toBeLessThan(names.indexOf('Decide what this run does'));
+      const entitlement = steps.find((s) => s['name'] === 'Check DevAudit subscription')!;
+      expect(entitlement['run']).toBe('bash scripts/check-entitlement.sh');
+      expect(entitlement['env']).toEqual({
+        DEVAUDIT_API_KEY: '${{ secrets.DEVAUDIT_API_KEY }}',
+        DEVAUDIT_BASE_URL_SECRET: '${{ secrets.DEVAUDIT_BASE_URL }}',
+        API_KEY_SECRET_NAME: 'DEVAUDIT_API_KEY',
+      });
       // no other workflow reports the required check
       for (const gone of ['ci-status-fallback.yml', 'quality-gates-provenance.yml', 'feature-e2e.yml']) expect(wf[gone], gone).toBeUndefined();
       for (const [file, content] of Object.entries(wf)) {
@@ -90,7 +102,7 @@ describe('the rendered ci.yml (#1335)', { timeout: 300_000 }, () => {
         source_dirs: 'app/', sast_baseline: 0, accepted_dep_risks: '', production_url_secret: 'FIXTURE_PROD_URL',
         database_service: '', e2e_project: 'chromium', e2e_start_command: 'npm run dev', paths_ignore: ['docs/**'],
         targets: [
-          { name: 'web', ...base, working_directory: 'web', devaudit: { project_slug: 'fixture-web' } },
+          { name: 'web', ...base, working_directory: 'web', devaudit: { project_slug: 'fixture-web', api_key_secret: 'DEVAUDIT_API_KEY_WEB' } },
           { name: 'api', ...base, working_directory: 'api', devaudit: { project_slug: 'fixture-api' } },
         ],
       }));
@@ -101,6 +113,10 @@ describe('the rendered ci.yml (#1335)', { timeout: 300_000 }, () => {
         const ci = parse(text);
         expect(ci.jobs['required-check']!.name, t).toBe(`Quality Gates (${t})`);
         expect(jobSection(text, 'plan'), t).toContain(`REQUIRED_CHECK_NAME: Quality Gates (${t})`);
+        // the subscription check uses the target's own API key secret
+        const secret = t === 'web' ? 'DEVAUDIT_API_KEY_WEB' : 'DEVAUDIT_API_KEY';
+        expect(jobSection(text, 'plan'), t).toContain(`DEVAUDIT_API_KEY: \${{ secrets.${secret} }}`);
+        expect(jobSection(text, 'plan'), t).toContain(`API_KEY_SECRET_NAME: ${secret}`);
         expect(jobSection(text, 'release-provenance'), t).toContain(`QG_NAME: Quality Gates (${t})`);
         expect(Object.values(ci.jobs).filter((j) => j.name?.startsWith('Quality Gates'))).toHaveLength(1);
         const other = t === 'web' ? 'api' : 'web';

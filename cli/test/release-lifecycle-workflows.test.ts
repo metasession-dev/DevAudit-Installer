@@ -710,7 +710,7 @@ describe('authoritative release lifecycle workflow templates (#405)', () => {
     expect(resolve).toContain('No release found for ${LOOKUP_PREFIX}');
     expect(resolve).not.toContain('case "$STATUS"');
     const enforce = source.slice(order[3], order[4]);
-    expect(enforce).toContain("if: env.BOOTSTRAP_MODE != 'true' && steps.standalone.outputs.standalone != 'true'");
+    expect(enforce).toContain("if: steps.standalone.outputs.standalone != 'true'");
     expect(enforce).not.toContain('github.event_name == ');
     expect(enforce).toContain('uat_approved|prod_review|prod_approved|released)');
     expect(enforce).toContain("release approval required (have an authorised reviewer approve in DevAudit;");
