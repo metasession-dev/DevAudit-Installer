@@ -55,7 +55,7 @@
     "url": "https://github.com/metasession-dev/DevAudit-Installer",
     "directory": "plugins/devaudit-plugin-evidence-export"
   },
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN LICENSE",
   "overrides": {
     "esbuild": "^0.28.1"
   }

@@ -269,7 +269,7 @@ probe_base_url_drift() {
       echo "         the new host to avoid silent breakage. (Uploads will still"
       echo "         succeed this run — curl follows the redirect — but the"
       echo "         underlying secret should be updated.)"
-      echo "         Ref: https://github.com/metasession-dev/DevAudit-Installer/issues/143"
+      echo "         Ref: devaudit-installer#143"
     fi
   fi
 }

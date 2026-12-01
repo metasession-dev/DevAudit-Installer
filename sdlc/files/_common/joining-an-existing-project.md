@@ -6,6 +6,8 @@ You're the second (or nth) developer joining a project that's already been DevAu
 
 ## TL;DR — the five commands
 
+> Sign in first (`devaudit auth login`, or the commands on https://devaudit.ai/onboarding) so npm can reach the DevAudit registry.
+
 ```bash
 npm install -g @metasession.co/devaudit-cli            # one-time, all projects
 # Issue a personal PAT at https://devaudit.ai/settings/tokens
@@ -214,4 +216,4 @@ The framework's per-stage walkthrough is in `SDLC/implementing-an-sdlc-issue.md`
 > Implement issue #N under the SDLC.
 ```
 
-For the operator-side onboarding flow (your reference if you ever become the operator on a new project), see [`docs/onboarding.md`](https://github.com/metasession-dev/DevAudit-Installer/blob/main/docs/onboarding.md) in DevAudit-Installer.
+For the operator-side onboarding flow (your reference if you ever become the operator on a new project), see [`docs/onboarding.md`](https://devaudit.ai/docs/onboarding.md) in DevAudit-Installer.

@@ -7,7 +7,7 @@ description: Maintain `compliance/risk-register.md` as the authoritative project
 
 Maintains `compliance/risk-register.md` as the authoritative record of project risks across the SDLC lifecycle. Sibling of [`requirements-aligner`](../requirements-aligner/SKILL.md) (owns `docs/SRS.md`) and [`adr-author`](../adr-author/SKILL.md) (owns `docs/ADR/`) in the SoT-alignment skill family.
 
-The skill is **Phase A scope** (per [DevAudit-Installer#121](https://github.com/metasession-dev/DevAudit-Installer/issues/121) and the [#119 review](https://github.com/metasession-dev/DevAudit-Installer/issues/119#issuecomment-4631840651)): Stage 1 + post-incident + Stage 3 hooks. Periodic-review re-validation, audit-pack inclusion, and STRIDE/LINDDUN threat modelling all defer to Phase B.
+The skill is **Phase A scope** (per DevAudit-Installer#121 and the #119 review): Stage 1 + post-incident + Stage 3 hooks. Periodic-review re-validation, audit-pack inclusion, and STRIDE/LINDDUN threat modelling all defer to Phase B.
 
 ## What this skill owns
 
@@ -209,7 +209,7 @@ Same logic as Phase 1's Step 2 + Step 3, but produces a markdown report rather t
 }
 ```
 
-Per the [#119 review](https://github.com/metasession-dev/DevAudit-Installer/issues/119#issuecomment-4631840651) defaults:
+Per the #119 review defaults:
 
 - `block_on_stage_1: false` — advisory at Stage 1 by default. Flip to `true` once the project's register is populated enough that the check is reliably surfacing real risks (not false-positives on sparse coverage).
 - `block_on_stage_3: true` — per-REQ `risk-assessment.md` artefact is the hard gate.
@@ -233,7 +233,7 @@ Per the [#119 review](https://github.com/metasession-dev/DevAudit-Installer/issu
 
 ## References
 
-- [DevAudit-Installer#121](https://github.com/metasession-dev/DevAudit-Installer/issues/121) — the issue this skill closes, with the case study + locked Phase A scope.
+- DevAudit-Installer#121 — the issue this skill closes, with the case study + locked Phase A scope.
 - `sdlc-implementer/SKILL.md` Phase 1 + Phase 3 — the parent-skill invocation contract.
 - `sdlc/files/_common/governance/risk-register.md.template` — starter template installed via `devaudit bootstrap-governance`.
 - `sdlc/files/_common/Implementation_Plan_TEMPLATE.md` — §4 Threat model gets a new "Risk register entries" sub-section in this PR (companion change).

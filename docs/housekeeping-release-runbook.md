@@ -14,6 +14,8 @@ This formalizes (and extends) a step `sdlc-implementer` already performs automat
 
 ### 1. Sync framework templates
 
+> Sign in first (`devaudit auth login`, or the commands on https://devaudit.ai/onboarding) so npm can reach the DevAudit registry.
+
 ```bash
 npx @metasession.co/devaudit-cli@latest update .
 ```

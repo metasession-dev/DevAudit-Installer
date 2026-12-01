@@ -7,7 +7,7 @@
 Onboarding replaces the legacy manual setup sequence with **two operator actions**:
 
 1. Issue a Personal Access Token at `https://devaudit.ai/settings/tokens`.
-2. Run `npx @metasession.co/devaudit-cli@latest install <consumer-path>` with the token exported.
+2. Sign in first (`devaudit auth login`, or the commands on https://devaudit.ai/onboarding) so npm can reach the DevAudit registry, then run `npx @metasession.co/devaudit-cli@latest install <consumer-path>` with the token exported.
 
 Everything else — DevAudit project creation, API key issuance, GitHub secrets/variables, hook framework install, branch protection, first template sync — is handled by the CLI.
 

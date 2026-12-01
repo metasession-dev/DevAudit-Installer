@@ -6,7 +6,7 @@ DevAudit helps teams implement and demonstrate controls consistently. The regist
 
 ## Licence
 
-The files are public, in this repository and in the npm package (`@metasession.co/devaudit-cli`, folder `frameworks/`), under the repository's Apache-2.0 licence (see `LICENSE`). A contribution is licensed under Apache-2.0 too: see "Licensing of contributions" in `CONTRIBUTING.md`.
+The files ship in the CLI package (`@metasession.co/devaudit-cli`, folder `frameworks/`) and this page is public at https://devaudit.ai/docs/framework-registry.md. They are proprietary to Metasession Limited under the repository's licence (see `LICENSE`), like the rest of DevAudit. Contributions are made by Metasession Limited staff and contractors: see "Licensing of contributions" in `CONTRIBUTING.md`.
 
 ## Format
 

@@ -6,6 +6,7 @@
     "devaudit-sdlc": "./src/bin/devaudit-sdlc.cjs"
   },
   "files": [
+    "LICENSE",
     "src/bin/devaudit-sdlc.cjs",
     "src/blueprints"
   ],
@@ -17,7 +18,7 @@
     "url": "https://github.com/metasession-dev/DevAudit-Installer",
     "directory": "sdlc"
   },
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN LICENSE",
   "publishConfig": {
     "access": "public"
   }

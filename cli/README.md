@@ -8,6 +8,8 @@ This is the source of `@metasession.co/devaudit-cli` (binary name: `devaudit`). 
 
 `npx` is the canonical zero-install invocation — pulls the latest version on first run:
 
+> Sign in first (`devaudit auth login`, or the commands on https://devaudit.ai/onboarding) so npm can reach the DevAudit registry.
+
 ```bash
 npx @metasession.co/devaudit-cli@latest --help
 npx @metasession.co/devaudit-cli@latest install ../path/to/your-project

@@ -22,6 +22,8 @@ The DevAudit portal itself does **not** consume the SDLC framework — it would 
 1. Issue a Personal Access Token at `https://devaudit.ai/settings/tokens`.
 2. Run the CLI installer:
 
+   > Sign in first (`devaudit auth login`, or the commands on https://devaudit.ai/onboarding) so npm can reach the DevAudit registry.
+
    ```bash
    export DEVAUDIT_USER_TOKEN="mctok_..."
 

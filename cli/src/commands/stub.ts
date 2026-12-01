@@ -15,7 +15,7 @@ export function makeStub(info: StubInfo): () => Promise<never> {
       log.info(`Tracked in: ${info.trackedIn}`);
     }
     log.info(
-      'File an issue at https://github.com/metasession-dev/DevAudit-Installer/issues if you need this command.',
+      'Tell your DevAudit contact if you need this command.',
     );
     process.exit(1);
   };

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "DevAudit framework registry file",
-  "description": "One file per compliance framework (SOC 2, ISO 27001, ...): the clauses a project can show evidence for and, for each clause, what the evidence has to be. Published under the repository's Apache-2.0 licence (docs/framework-registry.md). Descriptions are DevAudit's own words and say what a control needs, never how a particular system stores it.",
+  "description": "One file per compliance framework (SOC 2, ISO 27001, ...): the clauses a project can show evidence for and, for each clause, what the evidence has to be. Proprietary to Metasession Limited under the repository's licence (docs/framework-registry.md). Descriptions are DevAudit's own words and say what a control needs, never how a particular system stores it.",
   "type": "object",
   "additionalProperties": false,
   "required": ["registryVersion", "code", "name", "longName", "edition", "clauses"],

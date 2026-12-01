@@ -46,7 +46,7 @@
     "url": "https://github.com/metasession-dev/DevAudit-Installer",
     "directory": "core"
   },
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN LICENSE",
   "overrides": {
     "esbuild": "^0.28.1"
   }
