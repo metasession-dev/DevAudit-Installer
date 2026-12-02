@@ -90,7 +90,7 @@ With `--yes`, `install` runs non-interactively from an existing `sdlc-config.jso
 
    (`DEVAUDIT_USER_TOKEN` — the PAT itself — is **not** written as a repo secret; devaudit-installer#912 removed that, since nothing in generated CI ever consumed it. It stays exactly where Step 2 put it: your local `devaudit auth login` cache or exported env var.)
 8. **Set the GitHub variable** `DEVAUDIT_BASE_URL`.
-9. **Bootstrap the hook framework** — `pre-commit install` for Python, `npx husky init` for Node.
+9. **Bootstrap the hook framework** — `pre-commit install` for Python, `npx husky init` for Node. husky's own default `.husky/pre-commit` (`npm test`) is replaced by the framework hook in the sync step; any other content you put there is kept and reported as a conflict (#1370). The synced hooks skip `eslint` until the project has an ESLint config and `tsc` until it has a `tsconfig.json`, and say so in one line; a project that typechecks the synced `e2e/helpers/*.ts` under TypeScript 6 or later needs `"types": ["node"]` in its `tsconfig.json` and `@types/node`.
 10. **Set the default branch** to `integration_branch` (`develop` unless overridden in `sdlc-config.json`) — idempotent, no-op if already correct. GitHub creates every repo with `main` as default; without this, a contributor using GitHub's own UI (new-branch dropdown, "Compare & pull request") lands on `main` instead of `develop`, silently skipping the real Quality Gates workflow (which only triggers on PRs to the integration branch). See devaudit#731. Its sibling key, `release_branch` (`main` unless overridden), is where the tracked-release promotion PR (Step 3's follow-up) targets — override either if your repo uses different branch names.
 11. **Configure branch protection** on both `main` (the release branch) and `develop` (the integration branch) — required status check: `Quality Gates` (the installer requires only this one, on both branches, `cli/src/lib/branch-protection-checks.ts`; it comes from the `required-check` job of `ci.yml`, see [ci-pipeline.md](./ci-pipeline.md); `Compliance Validation` and `DevAudit Release Approval` are reviewer-verified checks, not branch-protection contexts). Keep third-party hosting checks such as Vercel / Railway / Cloudflare informational unless you intentionally want them to gate merges. (Required-approving-reviews set to 0 by default; raise to 1+ once your team has more than one admin.) Every change into `develop`, template syncs included, must run `Quality Gates`: never put a skip-CI tag in a commit message on a PR branch, because GitHub then creates no check run and the PR stays BLOCKED (#1020).
 12. **Sync framework templates** — populates all framework files in the consumer from the templates bundled in the CLI. Includes: SDLC/ stage docs, the canonical `INSTRUCTIONS.md`, the per-agent rule files (`AGENTS.md` for Codex/AGENTS-compatible agents, `CLAUDE.md` for Claude Code, `.cursorrules` for Cursor, `.windsurfrules` for Windsurf, `GEMINI.md` for Gemini CLI), the `.claude/skills/` orchestrator + sibling skills (Claude Code only — the other agents read `INSTRUCTIONS.md` on demand instead of auto-firing), git hooks, scripts, and CI workflows. Equivalent to a `devaudit update` run, except that `install` first creates `scripts/` and `.github/workflows/` at the repository root when they are missing (a new repository would otherwise get no CI: `update` only fills a directory that already exists, #1368). **Any LLM-driven agent works** — Copilot, Aider, Continue, etc. read `INSTRUCTIONS.md` directly; the listed agents get a more ergonomic rule-file mechanism on top.
@@ -178,10 +178,10 @@ Beyond the secrets `install` sets automatically (step 7 above), your chosen host
 ```bash
 cd ../new-consumer
 git status                # confirm the files synced
-git checkout -b feat/sdlc-onboarding
+git checkout -b chore/sdlc-onboarding
 git add -A
-git commit -m "feat: onboard <slug> to Metasession SDLC"
-git push -u origin feat/sdlc-onboarding
+git commit -m "chore: onboard <slug> to Metasession SDLC"
+git push -u origin chore/sdlc-onboarding
 gh pr create --base develop
 ```
 
@@ -357,10 +357,10 @@ A trace of an early `devaudit install ../EXAMPLE-PYTHON-SERVICE` run (the bash i
   Next steps:
     cd .../EXAMPLE-PYTHON-SERVICE
     git status
-    git checkout -b feat/sdlc-onboarding
+    git checkout -b chore/sdlc-onboarding
     git add -A
-    git commit -m "feat: onboard example-app to Metasession SDLC"
-    git push -u origin feat/sdlc-onboarding
+    git commit -m "chore: onboard example-app to Metasession SDLC"
+    git push -u origin chore/sdlc-onboarding
     gh pr create --base main
 ```
 

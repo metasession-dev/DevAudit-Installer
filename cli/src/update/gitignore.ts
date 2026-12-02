@@ -20,6 +20,13 @@ const SENTINEL_ENTRIES = [
   '.env.local',
 ];
 
+/**
+ * devaudit-installer#1370 — a node project gets `node_modules/` too, so the `git add -A` the install tells the user to
+ * run right after it does not stage thousands of installed files. Any spelling of the entry already present counts.
+ */
+const NODE_MODULES_ENTRY = 'node_modules/';
+const NODE_MODULES_SPELLINGS = ['node_modules', 'node_modules/', '/node_modules', '/node_modules/', '**/node_modules', '**/node_modules/'];
+
 const MARKER = '# DevAudit sentinel files (devaudit-installer#226)';
 
 export async function syncGitignore(ctx: SyncContext): Promise<SectionResult> {
@@ -45,6 +52,9 @@ export async function syncGitignore(ctx: SyncContext): Promise<SectionResult> {
       toAdd.push(entry);
     }
   }
+  if (ctx.stack === 'node' && !NODE_MODULES_SPELLINGS.some((spelling) => existing.has(spelling))) {
+    toAdd.push(NODE_MODULES_ENTRY);
+  }
 
   if (toAdd.length > 0) {
     if (!hasMarker) {
@@ -52,7 +62,8 @@ export async function syncGitignore(ctx: SyncContext): Promise<SectionResult> {
       hasMarker = true;
     }
     lines.push(...toAdd);
-    content = lines.join('\n');
+    // A final newline always: without one the next line a user appends joins the last entry (#1370).
+    content = lines.join('\n').replace(/\n*$/, '\n');
     await fs.writeFile(gitignorePath, content, 'utf8');
     count = toAdd.filter((l) => !l.startsWith('#') && l.trim() !== '').length;
   }
