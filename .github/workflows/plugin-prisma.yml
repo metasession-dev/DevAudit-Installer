@@ -7,6 +7,7 @@ on:
       - 'plugins/devaudit-plugin-prisma/**'
       - 'plugin-sdk/**'
       - '.github/workflows/plugin-prisma.yml'
+  workflow_dispatch:
   pull_request:
     paths:
       - 'plugins/devaudit-plugin-prisma/**'
@@ -19,11 +20,11 @@ permissions:
 jobs:
   test:
     name: Test (${{ matrix.os }} / node ${{ matrix.node }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'linux' && (vars.CI_RUNNER_LABEL || 'self-hosted') || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || github.base_ref == 'main' || github.ref == 'refs/heads/main') && '["linux", "macos-latest", "windows-latest"]' || '["linux"]') }}
         node: ['22']
     defaults:
       run:

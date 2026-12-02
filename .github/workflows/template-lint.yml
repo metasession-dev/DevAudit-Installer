@@ -99,7 +99,7 @@ permissions:
 jobs:
   source-path-lint:
     name: Verify source paths in workflow templates
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'self-hosted' }}
     steps:
       - uses: actions/checkout@v6
 

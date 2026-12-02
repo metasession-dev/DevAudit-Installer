@@ -63,7 +63,7 @@ run_validator() {
   local dir="$1"
   cd "$dir"
   local exit_code=0
-  bash "$HELPER" main > /tmp/validate-test-summary-output.txt 2>&1 || exit_code=$?
+  bash "$HELPER" main > "$WORK/validate-test-summary-output.txt" 2>&1 || exit_code=$?
   echo "$exit_code"
 }
 
@@ -76,7 +76,7 @@ assert_exit() {
     echo "  FAIL: $desc"
     echo "    want exit: $want"
     echo "    got exit:  $got"
-    cat /tmp/validate-test-summary-output.txt | sed 's/^/    /'
+    cat "$WORK/validate-test-summary-output.txt" | sed 's/^/    /'
     FAIL=$((FAIL + 1))
   fi
 }
@@ -439,10 +439,10 @@ TRIAGE_OK='## E2E failures & triage
 
 assert_output_contains() {
   local desc="$1" needle="$2"
-  if grep -Fq -- "$needle" /tmp/validate-test-summary-output.txt; then
+  if grep -Fq -- "$needle" "$WORK/validate-test-summary-output.txt"; then
     echo "  PASS: $desc"; PASS=$((PASS + 1))
   else
-    echo "  FAIL: $desc (missing: $needle)"; sed 's/^/    /' /tmp/validate-test-summary-output.txt; FAIL=$((FAIL + 1))
+    echo "  FAIL: $desc (missing: $needle)"; sed 's/^/    /' "$WORK/validate-test-summary-output.txt"; FAIL=$((FAIL + 1))
   fi
 }
 
@@ -601,12 +601,12 @@ assert_exit "stamped summary with the generated table — should pass" 0 "$EXIT2
 
 cd "$D28"
 EXIT28B=0
-DEVAUDIT_PR_HEAD_SHA=aaaaaaaa00000000000000000000000000000000 bash "$HELPER" main > /tmp/validate-test-summary-output.txt 2>&1 || EXIT28B=$?
+DEVAUDIT_PR_HEAD_SHA=aaaaaaaa00000000000000000000000000000000 bash "$HELPER" main > "$WORK/validate-test-summary-output.txt" 2>&1 || EXIT28B=$?
 assert_exit "stamped summary older than the release PR head — should fail" 1 "$EXIT28B"
 assert_output_contains "tells the author to regenerate" "regenerate the summary"
 cd "$D28"
 EXIT28C=0
-DEVAUDIT_PR_HEAD_SHA=389bf6f0123456789aaaaaaaaaaaaaaaaaaaaaaa bash "$HELPER" main > /tmp/validate-test-summary-output.txt 2>&1 || EXIT28C=$?
+DEVAUDIT_PR_HEAD_SHA=389bf6f0123456789aaaaaaaaaaaaaaaaaaaaaaa bash "$HELPER" main > "$WORK/validate-test-summary-output.txt" 2>&1 || EXIT28C=$?
 assert_exit "stamp matching the PR head (stamp abbreviated) — should pass" 0 "$EXIT28C"
 
 # --- Case 29: reconciliation against the CI results ---
@@ -630,7 +630,7 @@ make_fixture "$D29" "REQ-029" << 'EOF'
 EOF
 cd "$D29"
 EXIT29=0
-E2E_RESULTS_JSON="$PWJSON_FAIL" E2E_RUN_ID=36659647566 E2E_RUN_ATTEMPT=1 bash "$HELPER" main > /tmp/validate-test-summary-output.txt 2>&1 || EXIT29=$?
+E2E_RESULTS_JSON="$PWJSON_FAIL" E2E_RUN_ID=36659647566 E2E_RUN_ATTEMPT=1 bash "$HELPER" main > "$WORK/validate-test-summary-output.txt" 2>&1 || EXIT29=$?
 assert_exit "summary names a different spec than CI failed — should fail" 1 "$EXIT29"
 assert_output_contains "reports the untriaged CI failure" "webhook-idempotency-replay.spec.ts"
 
@@ -680,7 +680,7 @@ EOF
 EXIT31=$(run_validator "$D31")
 assert_exit "an exempt tag does not hide a bare 'deferred' on another line (#1081) — should fail" 1 "$EXIT31"
 assert_output_contains "reports the offending line" "The smoke tier is deferred."
-if grep -Fq -- "E2E: @e2e-deferred: no UI." /tmp/validate-test-summary-output.txt; then
+if grep -Fq -- "E2E: @e2e-deferred: no UI." "$WORK/validate-test-summary-output.txt"; then
   echo "  FAIL: does not report the exempt tag line"; FAIL=$((FAIL + 1))
 else
   echo "  PASS: does not report the exempt tag line"; PASS=$((PASS + 1))

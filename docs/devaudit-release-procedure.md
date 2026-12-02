@@ -94,7 +94,7 @@ scripts/release-validation.sh all
 | Docs-only | `layer1` + the Phase 4 checks |
 | Hotfix from `main` | `layer1`, `layer2b` and at least one consumer, with the reason recorded on the pull request, + the Phase 4 checks |
 
-**Required** (only this procedure provides it): release validation including consumers. **Advisory only:** `Test (windows-latest)` (see Phase 3), and a manual pass against a live deployment, needed only when the release changes a contract with a deployed counterpart (`contracts/evidence-types.json`, close-out or deferral behaviour).
+**Required** (only this procedure provides it): release validation including consumers. **Advisory only:** a manual pass against a live deployment, needed only when the release changes a contract with a deployed counterpart (`contracts/evidence-types.json`, close-out or deferral behaviour).
 
 **Do not re-run CI locally.** There is no local "build all packages" or `npm test` step in this procedure: CI already runs them. The check that tests the tagged commit itself is in Phase 4 (every run on the `push` to `main` for the exact SHA is green).
 
@@ -105,7 +105,7 @@ scripts/release-validation.sh all
 
 1. **Dependency and security step.** List open Dependabot alerts and classify each as runtime or dev from the six packages' `dependencies`; run `npm audit --omit=dev` in each package. Decide on any open Dependabot pull request that targets `main` **before** tagging: a security-update pull request always targets the default branch, so it needs retargeting to `develop` or a fix pull request into `develop`.
 2. **Open `develop` to `main` as a draft** (`Release <version>`). Mark it ready (`gh pr ready <n>`) only when the validation counts (Phase 2) are in the body.
-3. **CI policy on the release pull request.** Required: `CLI CI` on Ubuntu and macOS, `Template Lint`, the consumer-names check, `Enforce GitFlow`, and `Package contents`. `Test (windows-latest)` is **not** a required check and can flake (#1089): rerun it once, record that you did, and never let it block alone; any failure that is not a timeout still blocks. Branch protection on `main` cannot be read with a normal token, so the maintainer confirms which checks are required before the first release of the day.
+3. **CI policy on the release pull request.** Required: `Test (linux / node 22)`, `Semgrep`, `Template Lint`, the consumer-names check, `Enforce GitFlow`, and `Package contents`. The macOS and Windows legs (`Test (macos-latest / node 22)`, `Test (windows-latest / node 22)`) run only on a pull request into `main`, a push to `main` and a manual dispatch (#1346 WP5), so the release pull request is the first place they run. **Both must be green on the release pull request before you tag.** They are not branch-protection checks, so check them yourself with `gh pr checks <n>`. Windows can flake on a timeout (#1089): rerun it once and record that you did; any other failure blocks. Branch protection on `main` cannot be read with a normal token, so the maintainer confirms which checks are required (`Test (linux / node 22)`, `enforce-gitflow`, `Semgrep`) before the first release of the day.
 4. **Merge with a merge commit** (never squash or rebase) once the required checks are green on the current head.
 
 - **Not onboarded:** as above.
@@ -114,7 +114,7 @@ scripts/release-validation.sh all
 ## Phase 4: Publish
 
 1. **Confirm the version** with the maintainer.
-2. **Check the tagged commit itself.** Every workflow run on the `push` to `main` for the exact SHA you will tag must be green (Windows excepted per Phase 3):
+2. **Check the tagged commit itself.** Every workflow run on the `push` to `main` for the exact SHA you will tag must be green:
    ```bash
    git fetch origin --tags
    SHA=$(git rev-parse origin/main)
@@ -178,7 +178,7 @@ Before Phase 3 of the first release in the onboarded state, check and stop with 
 - `gh pr edit` fails on this repository with a deprecated "Projects (classic)" GraphQL error. Update a pull request body with `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@file`. `gh pr create` and `gh pr ready` work.
 - Plugin packages have no `node_modules` in a fresh worktree: link them from the main checkout for local builds, and remove the links afterwards.
 - Restore `cli/package-lock.json` (and the other lockfiles) after any build or test run; `release-validation.sh layer1` does it for you and says so.
-- Windows: `Test (windows-latest)` shows `UNSTABLE` on a pull request into `develop` and showed `BLOCKED` on the promotion pull request while it was red. See Phase 3 for when a red Windows job may be accepted.
+- macOS and Windows: their jobs do not run on a pull request into `develop`, so a red one first appears on the promotion pull request. See Phase 3: both must be green before the tag, and a Windows timeout may be rerun once.
 
 ## Common failure modes
 

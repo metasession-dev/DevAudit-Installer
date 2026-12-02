@@ -20,7 +20,7 @@ permissions:
 jobs:
   dispatch:
     name: Notify the portal
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'self-hosted' }}
     steps:
       - uses: actions/checkout@v6
       - name: Send repository_dispatch to the portal
