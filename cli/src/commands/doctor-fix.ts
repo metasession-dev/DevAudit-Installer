@@ -11,7 +11,6 @@ import { issueOwnViewerKey } from '../lib/viewer-key-issue.js';
 import { VIEWER_KEYS_FILE } from '../lib/paths.js';
 import { applyAgentPermissions, planApply, settingsPathFor, type ApplyScope } from '../lib/agent-permissions.js';
 import { saveViewerKey, viewerKeyName } from '../lib/viewer-keys.js';
-import { RELEASE_PROJECT_ENV, RELEASE_READ_KEY_NAME, RELEASE_READ_KEY_SECRET, issueReleaseReadKey } from '../lib/release-read-key.js';
 import { addPredecessor, clearReleaseIntent, setReleaseIntent, setRtmStatus } from '../lib/ticket-edit.js';
 import {
   DeferralApiError,
@@ -83,8 +82,6 @@ export interface FixDeps {
   /** Test seams for the viewer-key repairs (#1099 WP3b). */
   readonly issueViewerKey?: typeof issueOwnViewerKey;
   readonly viewerKeyName?: (cwd: string) => Promise<string>;
-  /** Test seam for the release read key (#1357). */
-  readonly issueReleaseReadKey?: typeof issueReleaseReadKey;
 }
 
 async function readText(path: string): Promise<string | null> {
@@ -295,41 +292,6 @@ export async function runFix(
               out.push(mk(p, 'failed', viewerKeyRefusal(err, name)));
               break;
             }
-            throw err;
-          }
-          break;
-        }
-        case 'issue-release-read-key': {
-          // DevAudit-Installer#1357 (tier B): a viewer key of this repository's DevAudit project, stored with `gh secret
-          // set` as the repository secret the release workflow reads. The maintainer's own PAT, a terminal, a typed
-          // reason and a confirmation, like every tier B change; the key value is never printed or kept locally.
-          const g = await authoriseB(p, `issuing ${RELEASE_READ_KEY_SECRET} for`);
-          if (!g.reason) { out.push(mk(p, 'unapplied', g.why)); break; }
-          try {
-            const cred = await (deps.credential ?? resolveDeferralCredential)();
-            const baseUrl = deps.baseUrl || cred.baseUrl;
-            const issue = deps.issueReleaseReadKey ?? issueReleaseReadKey;
-            let project = process.env[RELEASE_PROJECT_ENV]?.trim() || undefined;
-            const run = (revokeExisting: boolean) => issue({ baseUrl, token: cred.token, repoRoot: deps.repoRoot, ...(project ? { project } : {}), revokeExisting });
-            let res = await run(false);
-            if (res.kind === 'project-needed') {
-              const what = res.reason === 'ambiguous' ? `several projects match this repository: ${res.slugs.join(', ')}` : `no project of yours has this repository's address (yours: ${res.slugs.join(', ') || 'none'})`;
-              project = (await ask.input(`DevAudit project slug for ${RELEASE_READ_KEY_SECRET} (${what})`, { json }))?.trim() || undefined;
-              if (!project) { out.push(mk(p, 'unapplied', `needs the project slug (${what}); or set ${RELEASE_PROJECT_ENV}`)); break; }
-              res = await run(false);
-              if (res.kind === 'project-needed') { out.push(mk(p, 'failed', `'${project}' is not one of your DevAudit projects`)); break; }
-            }
-            if (res.kind === 'exists-live') {
-              const revoke = await ask.confirm(`A live key named '${RELEASE_READ_KEY_NAME}' exists on '${res.slug}' but ${RELEASE_READ_KEY_SECRET} is not set, and a key's value cannot be recovered. Revoke it and issue a new one?`, { json });
-              if (revoke !== true) { out.push(mk(p, 'unapplied', `a live key '${RELEASE_READ_KEY_NAME}' exists; revoke it in the portal or confirm replacing it`)); break; }
-              res = await run(true);
-            }
-            if (res.kind === 'secret-failed') { out.push(mk(p, 'failed', `the key was issued but \`gh secret set ${RELEASE_READ_KEY_SECRET}\` failed (${res.error}); the new key was revoked, nothing is left behind`)); break; }
-            if (res.kind !== 'issued') { out.push(mk(p, 'failed', 'could not issue the release read key')); break; }
-            out.push(mk(p, 'applied', `issued '${RELEASE_READ_KEY_NAME}' on project '${res.slug}'${res.revoked ? ' (revoked the previous key of that name)' : ''} and stored it as the repository secret ${RELEASE_READ_KEY_SECRET}; reason: ${g.reason}`));
-          } catch (err) {
-            if (err instanceof DeferralCredentialError) { out.push(mk(p, 'failed', err.message)); break; }
-            if (err instanceof DevAuditApiError) { out.push(mk(p, 'failed', viewerKeyRefusal(err, RELEASE_READ_KEY_NAME))); break; }
             throw err;
           }
           break;

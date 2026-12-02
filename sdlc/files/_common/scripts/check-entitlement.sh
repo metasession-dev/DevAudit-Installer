@@ -7,6 +7,8 @@
 # Environment:
 #   DEVAUDIT_API_KEY          the target's API key (the secret named by API_KEY_SECRET_NAME)
 #   DEVAUDIT_BASE_URL_SECRET  the DEVAUDIT_BASE_URL secret, used only when sdlc-config.json has no devaudit.base_url
+#   DEVAUDIT_BASE_URL_VAR     the repository variable DEVAUDIT_BASE_URL (deprecated, still read by register-release and
+#                             check-release-approval): the last fallback, so a project that only has it keeps passing (#1361)
 #   CONFIG_FILE               default sdlc-config.json
 #   API_KEY_SECRET_NAME       the secret's name, for messages (default DEVAUDIT_API_KEY)
 #
@@ -35,6 +37,7 @@ if [ -f "$CONFIG_FILE" ]; then
   BASE="$(jq -r '.devaudit.base_url // empty' "$CONFIG_FILE" 2>/dev/null || true)"
 fi
 [ -n "$BASE" ] || BASE="${DEVAUDIT_BASE_URL_SECRET:-}"
+[ -n "$BASE" ] || BASE="${DEVAUDIT_BASE_URL_VAR:-}"
 BASE="${BASE%/}"
 if [ -z "$BASE" ]; then
   echo "::error::No DevAudit base URL: set devaudit.base_url in sdlc-config.json."

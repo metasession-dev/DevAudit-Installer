@@ -996,16 +996,7 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<void> {
       json: jsonMode,
     };
     if (!consumer) {
-      // Outside a consumer project nothing is fixed, except the installer repository's own release secrets
-      // (DevAudit-Installer#1357): `release-secrets` is reported there, where there is no sdlc-config.json.
-      const own = proposals.filter((p) => p.check === 'release-secrets');
-      if (own.length === 0) {
-        fixReport = { dryRun: fixOpts.dryRun, outcomes: [], unapplied: 0 };
-      } else {
-        const deps: FixDeps = { repoRoot: await resolveRepoRoot(process.cwd()).catch(() => process.cwd()), baseUrl: '', ...options.fix.deps };
-        if (!jsonMode) log.log(`\nApplying fixes${fixOpts.dryRun ? ' (dry run: nothing will change)' : ''}...`);
-        fixReport = await runFix(own, deps, fixOpts);
-      }
+      fixReport = { dryRun: fixOpts.dryRun, outcomes: [], unapplied: 0 };
     } else {
       const devauditCfg = (consumer.cfg['devaudit'] ?? {}) as { base_url?: string };
       const deps: FixDeps = {

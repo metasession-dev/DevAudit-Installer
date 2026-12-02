@@ -306,14 +306,9 @@ export const CHECK_EXPLANATIONS: Readonly<Record<string, GapExplanation>> = {
   },
   // DevAudit-Installer#1357
   'release-secrets': {
-    title: 'A secret the release workflow needs is missing',
-    why: 'The installer\'s release workflow publishes to the DevAudit registry with DEVAUDIT_PUBLISH_TOKEN and reads the registry back with DEVAUDIT_RELEASE_READ_KEY to verify what it published. Without them a release stops at its first step.',
-    guidance: 'Run `devaudit doctor --fix` at a terminal: it issues the read key and stores it. DEVAUDIT_PUBLISH_TOKEN comes from the portal operator.',
-  },
-  'release-secrets:read-key-missing': {
-    title: 'The release read key is not set',
-    why: 'DEVAUDIT_RELEASE_READ_KEY is a read-only (viewer) key of this repository\'s DevAudit project that the release workflow reads the registry with. A repository secret cannot be read back, so `doctor` only sees whether it exists.',
-    guidance: 'Run `devaudit doctor --fix` at a terminal with your own personal access token (`devaudit auth login`): it issues the key and stores it with `gh secret set`; the value is never printed.',
+    title: 'The release publish token is missing',
+    why: 'The installer\'s release workflow publishes to the DevAudit registry with DEVAUDIT_PUBLISH_TOKEN. Without it a release stops at its first publish step.',
+    guidance: 'Ask the portal operator for the value (the portal\'s PACKAGE_PUBLISH_TOKEN) and run `gh secret set DEVAUDIT_PUBLISH_TOKEN`.',
   },
   'release-secrets:publish-token-missing': {
     title: 'The release publish token is not set',
