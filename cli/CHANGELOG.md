@@ -4,7 +4,9 @@ All notable changes to `@metasession.co/devaudit-cli` are documented here. The C
 
 ## [Unreleased]
 
-Planned as **2.0.0**: DevAudit becomes subscription-only and its packages move from public npm to the DevAudit registry, and the generated CI becomes one workflow. Versions 1.16.0 and earlier stay on public npm under the licence they were published with. Read "Upgrade notes" before updating a project.
+## [2.0.0] — 2026-12-02
+
+**2.0.0**: DevAudit becomes subscription-only and its packages move from public npm to the DevAudit registry, and the generated CI becomes one workflow. Versions 1.16.0 and earlier stay on public npm under the licence they were published with. Read "Upgrade notes" before updating a project.
 
 ### Breaking
 
@@ -60,6 +62,7 @@ Moving a project from 1.x to 2.0 (README, "Upgrading an existing project to 2.0"
 - A Playwright config that selected the feature run with `process.env.GITHUB_WORKFLOW === 'Feature In-Scope E2E'` must use `process.env.GITHUB_JOB === 'feature-e2e'` (doctor `ci-pipeline` names it).
 - A `.devaudit-patches/ci.yml.patch` made against the old `ci.yml` no longer applies; it is reported and skipped. Re-roll it against the new file (`docs/consuming-projects.md`).
 - Remove `paths_ignore_pull_request` and `reuse_pull_request_gates` from `sdlc-config.json`.
+- **What `update` now changes in a Node project besides the workflows** (#1370): `lint-staged.config.mjs` and `.husky/pre-push` are re-synced (`eslint` and `tsc` are skipped, with one line saying so, when the project has no ESLint config or no `tsconfig.json`; a project that has them is unchanged), and `.gitignore` gains `node_modules/` when it has no such line and now ends with a newline. A `.husky/pre-commit` that is still husky's untouched default (`npm test`) is replaced by the framework hook; a modified one is kept as a conflict, as before.
 
 ## [1.16.0] — 2026-11-25
 
