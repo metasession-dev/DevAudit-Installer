@@ -1,4 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { promises as fs } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { checkSubscription, NO_SUBSCRIPTION_MESSAGE, OLD_PORTAL_MESSAGE } from '../src/install/entitlement.js';
 import { findOrCreateProject } from '../src/install/project.js';
 import { DevAuditApiError, type DevAuditProject, type Entitlement } from '../src/lib/devaudit-api.js';
@@ -72,19 +76,17 @@ describe('findOrCreateProject refusals (install)', () => {
   };
 
   it('a 402 from project creation stops the install with the portal message', async () => {
-    const dir = await import('node:fs').then((fs) => fs.promises.mkdtemp(`${(process.env['TMPDIR'] ?? '/tmp')}/cli-install-ent-`));
+    const dir = await fs.mkdtemp(join(tmpdir(), 'cli-install-ent-'));
     try {
-      await import('node:child_process').then(({ execFileSync }) => {
-        execFileSync('git', ['init', '-q'], { cwd: dir });
-        execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/example-org/example-app.git'], { cwd: dir });
-      });
+      execFileSync('git', ['init', '-q'], { cwd: dir });
+      execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/example-org/example-app.git'], { cwd: dir });
       withPortal([{ status: 200, body: [] }, { status: 402, body: { error: 'payment_required', message: 'Your DevAudit subscription has ended.' } }]);
       await expect(findOrCreateProject(ctx({ repoRoot: dir }), plan)).rejects.toThrow('Your DevAudit subscription has ended.');
       withPortal([{ status: 200, body: [] }, { status: 403, body: { error: 'Only org owners can create projects in this organisation' } }]);
       await expect(findOrCreateProject(ctx({ repoRoot: dir }), plan)).rejects.toThrow('Only org owners can create projects');
     } finally {
       globalThis.fetch = realFetch;
-      await import('node:fs').then((fs) => fs.promises.rm(dir, { recursive: true, force: true }));
+      await fs.rm(dir, { recursive: true, force: true });
     }
   });
 });
