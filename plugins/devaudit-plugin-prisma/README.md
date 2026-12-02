@@ -22,7 +22,7 @@ When loaded, this plugin contributes:
 devaudit plugin install @metasession.co/devaudit-plugin-prisma
 ```
 
-The plugin is published on npm; the CLI installs it from there. The source also lives in-tree under `plugins/devaudit-plugin-prisma/` for first-party development.
+The plugin is published to the DevAudit registry (sign in first: `devaudit auth login`); the CLI installs it from there. The source also lives in-tree under `plugins/devaudit-plugin-prisma/` for first-party development.
 
 Pre-release / from-source install (against a Git tag or commit) remains available:
 

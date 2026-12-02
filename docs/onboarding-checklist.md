@@ -6,11 +6,11 @@ A short checklist for an operator who has run `devaudit install` and wants the S
 
 `devaudit doctor` warns when the CLI, or the CLI that last synced the project, is behind the published version (the `cli-version` check; it is skipped offline), and the files `install` and `update` write come from the templates bundled in the CLI you run. An old CLI syncs old workflows and scripts, and `doctor` still passes. So check first:
 
-> Sign in first (`devaudit auth login`, or the commands on https://devaudit.ai/onboarding) so npm can reach the DevAudit registry.
+> Sign in first (`devaudit auth login`, or the two `npm config` lines in [Getting the CLI](./onboarding.md#getting-the-cli-sign-in-to-the-devaudit-registry) the first time) so npm can reach the DevAudit registry.
 
 ```bash
 devaudit --version                                   # what you have
-npm view @metasession.co/devaudit-cli version        # what is published
+npm view @metasession.co/devaudit-cli version        # what is published (the DevAudit registry; sign in first)
 npm install -g @metasession.co/devaudit-cli@latest   # upgrade a global install
 ```
 

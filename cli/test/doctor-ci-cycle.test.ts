@@ -153,6 +153,25 @@ describe('the ci-cycle doctor check (#1351): live findings', () => {
   });
 });
 
+describe('the ci-cycle doctor check: which CI workflow it reads (#1363)', () => {
+  it('reads ci-<target>.yml in a multi-target repository that has no ci.yml', async () => {
+    const dir = await repo({ '.github/workflows/ci-web.yml': 'name: CI\n', '.github/workflows/ci-api.yml': 'name: CI\n' });
+    const paths: string[] = [];
+    const gh: GhRunner = async (args) => { paths.push(String(args[1])); return { exitCode: 1, stdout: '' }; };
+    const r = await ciCycleCheck({ repoRoot: dir, cfg: {} }, { gh });
+    expect(paths[0]).toContain('/actions/workflows/ci-api.yml/runs');
+    expect(r.detail).toContain('ci-api.yml has no runs');
+  });
+
+  it('prefers ci.yml when it exists', async () => {
+    const dir = await repo({ '.github/workflows/ci.yml': 'name: CI\n', '.github/workflows/ci-web.yml': 'name: CI\n' });
+    const paths: string[] = [];
+    const gh: GhRunner = async (args) => { paths.push(String(args[1])); return { exitCode: 1, stdout: '' }; };
+    await ciCycleCheck({ repoRoot: dir, cfg: {} }, { gh });
+    expect(paths[0]).toContain('/actions/workflows/ci.yml/runs');
+  });
+});
+
 describe('the ci-cycle explanations (#1351)', () => {
   it('every finding has an explanation that names the skill or its fix', async () => {
     for (const subject of ['report-only-duplicates', 'playwright-workers-1', 'report-only-share', 'report-only-unreviewed', 'single-runner', 'setup-runner-wait']) {

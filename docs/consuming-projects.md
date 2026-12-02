@@ -22,7 +22,7 @@ The DevAudit portal itself does **not** consume the SDLC framework — it would 
 1. Issue a Personal Access Token at `https://devaudit.ai/settings/tokens`.
 2. Run the CLI installer:
 
-   > Sign in first (`devaudit auth login`, or the commands on https://devaudit.ai/onboarding) so npm can reach the DevAudit registry.
+   > Sign in first (`devaudit auth login`, or the two `npm config` lines in [Getting the CLI](./onboarding.md#getting-the-cli-sign-in-to-the-devaudit-registry) the first time) so npm can reach the DevAudit registry.
 
    ```bash
    export DEVAUDIT_USER_TOKEN="mctok_..."
@@ -128,13 +128,13 @@ The framework uses a **copy-and-customize** model. `_common/` docs define univer
 
 ### Finding the latest version
 
-The CLI is distributed via **npm** — not GitHub releases. To check what version you have and what's latest:
+From 2.0 the CLI is served by the DevAudit registry, not public npm or GitHub releases; sign in once per machine ([Getting the CLI](./onboarding.md#getting-the-cli-sign-in-to-the-devaudit-registry)). To check what version you have and what's latest:
 
 ```bash
 # Your installed version:
 devaudit --version
 
-# Latest version on npm:
+# Latest version (read from the DevAudit registry once signed in):
 npm view @metasession.co/devaudit-cli version
 
 # All published versions:
@@ -147,7 +147,7 @@ If you have a global install that's behind, upgrade:
 npm install -g @metasession.co/devaudit-cli@latest
 ```
 
-Or skip the global install entirely — `npx @metasession.co/devaudit-cli@latest` always pulls the latest from npm on first run.
+Or skip the global install entirely — `npx @metasession.co/devaudit-cli@latest` always pulls the latest from the DevAudit registry on first run. `devaudit doctor` also reports a CLI or a sync that is behind (`cli-version`).
 
 ### Re-syncing existing consumers
 
@@ -498,7 +498,7 @@ and promoting it through their normal GitFlow. The installed framework version
 is the CLI package version; do not use old `sdlc-v1.x` Git tags as the current
 consumer update mechanism.
 
-Check the installed and public versions with:
+Check the installed and latest versions (signed in to the DevAudit registry) with:
 
 ```bash
 devaudit --version

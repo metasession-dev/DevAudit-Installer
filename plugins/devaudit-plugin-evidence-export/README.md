@@ -51,7 +51,7 @@ The schema is informational at v0; expect it to stabilise + version when an audi
 devaudit plugin install @metasession.co/devaudit-plugin-evidence-export
 ```
 
-Published on npm. The CLI resolves the name against the registry and installs into `~/.config/devaudit/plugins/`.
+Published to the DevAudit registry (sign in first: `devaudit auth login`). The CLI resolves the name against the registry and installs into `~/.config/devaudit/plugins/`.
 
 Pre-release / from-source install (against a Git tag or commit) remains available:
 

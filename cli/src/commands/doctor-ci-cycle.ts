@@ -20,7 +20,8 @@ import { GITHUB_HOSTED, resolveRunnerLabel } from './doctor-config.js';
  *  - `setup-runner-wait` (live): a run waited over 3 minutes in "Set up runner" while no other run of the repository was
  *    active, which points at the runner host's host-wide job lock shared by several repositories.
  *
- * The live findings read the last completed runs of ci.yml and the runner list through `gh api`; without `gh`, or
+ * The live findings read the last completed runs of the CI workflow (`ci.yml`, or the first `ci-<target>.yml` of a
+ * multi-target repository) and the runner list through `gh api`; without `gh`, or
  * when `skipLive` is set (a re-check), only the static ones run.
  */
 
@@ -151,9 +152,12 @@ export async function ciCycleCheck(
     liveNote = ' (run times and runners not read in a re-check)';
   } else {
     const gh = deps.gh ?? defaultGh;
-    const runs = await ghJson<{ workflow_runs?: Array<{ id: number }> }>(gh, repoRoot, `repos/{owner}/{repo}/actions/workflows/ci.yml/runs?per_page=${SAMPLE_RUNS}&status=completed`);
+    // A multi-target repository has `ci-<target>.yml` and no `ci.yml` (DevAudit-Installer#1363).
+    const workflows = await fs.readdir(join(repoRoot, '.github', 'workflows')).catch(() => [] as string[]);
+    const ciFile = workflows.includes('ci.yml') ? 'ci.yml' : (workflows.filter((f) => /^ci-.+\.yml$/.test(f)).sort()[0] ?? 'ci.yml');
+    const runs = await ghJson<{ workflow_runs?: Array<{ id: number }> }>(gh, repoRoot, `repos/{owner}/{repo}/actions/workflows/${ciFile}/runs?per_page=${SAMPLE_RUNS}&status=completed`);
     if (runs === null) {
-      liveNote = ' (run times and runners not read: gh is unavailable or ci.yml has no runs)';
+      liveNote = ` (run times and runners not read: gh is unavailable or ${ciFile} has no runs)`;
     } else {
       const ids = (runs.workflow_runs ?? []).map((r) => r.id);
       const gating = await Promise.all(ids.map(async (id) => gatingJob((await ghJson<{ jobs?: Job[] }>(gh, repoRoot, `repos/{owner}/{repo}/actions/runs/${id}/jobs?per_page=100`))?.jobs ?? [])));
@@ -172,7 +176,7 @@ export async function ciCycleCheck(
       if (failed >= UNREVIEWED_MIN_FAILURES) {
         findings.push({
           subject: 'report-only-unreviewed',
-          detail: `the report-only step failed in ${failed} of the last ${gating.length} runs of ci.yml and the job still passed: its failures are not blocking anything, so nobody has to act on them.`,
+          detail: `the report-only step failed in ${failed} of the last ${gating.length} runs of ${ciFile} and the job still passed: its failures are not blocking anything, so nobody has to act on them.`,
           remediation: guidance('assign-report-only-owner', 'Give the report-only failures an owner, or remove the step', [
             SKILL,
             'promote the step to a gate once stable, move it to the nightly run with someone who reads it, or devaudit configure set report_only_e2e_enabled false',
@@ -193,7 +197,7 @@ export async function ciCycleCheck(
       if (hostWaits.length > 0) {
         findings.push({
           subject: 'setup-runner-wait',
-          detail: `${hostWaits.length} of the last ${gating.length} runs of ci.yml waited over ${SETUP_WAIT_SECONDS / 60} minutes in "Set up runner" (longest ${minutes(Math.max(...hostWaits))}) while no other run of this repository was active. Several repositories share a self-hosted runner host and its job-started hook takes a host-wide lock, so their jobs wait for each other; adding runners for this repository does not help.`,
+          detail: `${hostWaits.length} of the last ${gating.length} runs of ${ciFile} waited over ${SETUP_WAIT_SECONDS / 60} minutes in "Set up runner" (longest ${minutes(Math.max(...hostWaits))}) while no other run of this repository was active. Several repositories share a self-hosted runner host and its job-started hook takes a host-wide lock, so their jobs wait for each other; adding runners for this repository does not help.`,
           remediation: guidance('move-light-jobs-off-the-host', 'Stop light jobs competing for the host-wide lock', [
             SKILL,
             'the lock is a runner-host change tracked outside DevAudit (docs/self-hosted-runner-ci.md, "Job isolation")',
