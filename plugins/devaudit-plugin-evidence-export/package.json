@@ -48,7 +48,7 @@
     ]
   },
   "publishConfig": {
-    "access": "public"
+    "registry": "https://devaudit.ai/api/npm/"
   },
   "repository": {
     "type": "git",

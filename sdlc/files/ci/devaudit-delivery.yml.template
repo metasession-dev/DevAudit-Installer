@@ -81,6 +81,16 @@ jobs:
 
 {{DELIVERY_SETUP_STEPS}}
 
+      # DevAudit-Installer#1346: the CLI comes from the DevAudit portal's npm registry, not public npm. The token is the
+      # delivery agent's portal key (DEVAUDIT_API_KEY above), never the Anthropic key, which is a different secret.
+      - name: Point npm at the DevAudit registry
+        run: |
+          set -euo pipefail
+          BASE="${DEVAUDIT_BASE_URL:-https://devaudit.ai}"
+          BASE="${BASE%/}"
+          npm config set --location=user @metasession.co:registry "${BASE}/api/npm/"
+          npm config set --location=user "//${BASE#*://}/api/npm/:_authToken" "$DEVAUDIT_API_KEY"
+
       - name: Install Claude Code and the DevAudit CLI
         run: npm install -g @anthropic-ai/claude-code@{{DELIVERY_CLAUDE_CODE_VERSION}} @metasession.co/devaudit-cli@{{DELIVERY_CLI_VERSION}}
 

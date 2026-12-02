@@ -42,6 +42,13 @@ on:
       - 'scripts/release-validation.test.sh'
       - 'scripts/check-package-contents.sh'
       - 'scripts/check-package-contents.test.sh'
+      - 'scripts/publish-to-portal.sh'
+      - 'scripts/publish-to-portal.test.sh'
+      - 'scripts/publish-public-docs.sh'
+      - 'scripts/publish-public-docs.test.sh'
+      - 'scripts/verify-npm-publication.sh'
+      - 'scripts/verify-npm-publication.test.sh'
+      - 'docs/public-docs.txt'
       - 'scripts/runner-host/**'
       - 'tests/release-pipeline-e2e/**'
       - '.github/workflows/template-lint.yml'
@@ -75,6 +82,13 @@ on:
       - 'scripts/release-validation.test.sh'
       - 'scripts/check-package-contents.sh'
       - 'scripts/check-package-contents.test.sh'
+      - 'scripts/publish-to-portal.sh'
+      - 'scripts/publish-to-portal.test.sh'
+      - 'scripts/publish-public-docs.sh'
+      - 'scripts/publish-public-docs.test.sh'
+      - 'scripts/verify-npm-publication.sh'
+      - 'scripts/verify-npm-publication.test.sh'
+      - 'docs/public-docs.txt'
       - 'scripts/runner-host/**'
       - 'tests/release-pipeline-e2e/**'
       - '.github/workflows/template-lint.yml'
@@ -254,6 +268,12 @@ jobs:
           bash scripts/check-package-contents.test.sh
           bash scripts/release-procedure-contract.test.sh
           bash scripts/lint-shell-failure-modes.sh sdlc/files
+
+      - name: Publish scripts and registry verification tests (DevAudit-Installer#1346)
+        run: |
+          bash scripts/publish-to-portal.test.sh
+          bash scripts/publish-public-docs.test.sh
+          bash scripts/verify-npm-publication.test.sh
 
       - name: Run extract-release-metadata tests
         run: |

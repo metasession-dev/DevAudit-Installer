@@ -48,7 +48,7 @@ describe('@metasession.co/devaudit-core in the release (DevAudit-Installer#1116 
     };
     const sdk = at('plugin-sdk — install + build + publish');
     const core = at('core — install + build + test + publish');
-    const verifyCore = at('Verify core is publicly installable');
+    const verifyCore = at('Verify core is installable from the DevAudit registry');
     const pinCore = at('Pin core version in the cli');
     const cli = at('cli — install + build + publish');
     expect(sdk).toBeLessThan(core);
@@ -77,12 +77,14 @@ describe('@metasession.co/devaudit-core in the release (DevAudit-Installer#1116 
     const job = workflow.jobs['core-prerelease'];
     expect(job).toBeDefined();
     expect(job!.if).toBe("github.event_name == 'workflow_dispatch' && inputs.mode == 'core-prerelease'");
-    expect(job!.permissions).toEqual({ contents: 'read', 'id-token': 'write' });
+    expect(job!.permissions).toEqual({ contents: 'read' });
     expect(job!.steps[0]?.run).toContain('refs/heads/develop');
     const runs = job!.steps.map((step) => step.run ?? '').join('\n');
-    expect(runs).toContain('npm publish --provenance --access public --tag next');
-    expect(runs.match(/npm publish/g)).toHaveLength(1);
-    const publishStep = job!.steps.find((step) => (step.run ?? '').includes('npm publish'));
+    // #1346: the portal derives the dist-tag (a prerelease is `next`); nothing publishes to public npm.
+    expect(runs).toContain('publish-to-portal.sh');
+    expect(runs.match(/publish-to-portal\.sh/g)).toHaveLength(1);
+    expect(runs).not.toContain('npm publish');
+    const publishStep = job!.steps.find((step) => (step.run ?? '').includes('publish-to-portal.sh'));
     expect(publishStep?.['working-directory']).toBe('core');
     expect(runs).toContain('VER="${BASE}-next.${SHA7}"');
     expect(runs).toContain('verify-npm-publication.sh @metasession.co/devaudit-core');
@@ -100,12 +102,12 @@ describe('authoritative release lifecycle workflow templates (#405)', () => {
     const source = readFileSync(resolve(root, '.github/workflows/release.yml'), 'utf8');
     const verifier = readFileSync(resolve(root, 'scripts/verify-npm-publication.sh'), 'utf8');
     const verificationNames = [
-      'Verify plugin-sdk is publicly installable',
-      'Verify core is publicly installable',
-      'Verify CLI is publicly installable',
-      'Verify Prisma plugin is publicly installable',
-      'Verify evidence-export plugin is publicly installable',
-      'Verify SDLC engine is publicly installable',
+      'Verify plugin-sdk is installable from the DevAudit registry',
+      'Verify core is installable from the DevAudit registry',
+      'Verify CLI is installable from the DevAudit registry',
+      'Verify Prisma plugin is installable from the DevAudit registry',
+      'Verify evidence-export plugin is installable from the DevAudit registry',
+      'Verify SDLC engine is installable from the DevAudit registry',
     ];
 
     for (const name of verificationNames) {
@@ -113,8 +115,11 @@ describe('authoritative release lifecycle workflow templates (#405)', () => {
       expect(source.indexOf(name)).toBeLessThan(source.indexOf('Create GitHub Release'));
     }
     expect(verifier).toContain('npm view "${PACKAGE_NAME}@${EXPECTED_VERSION}" version');
-    expect(verifier).toContain('curl --fail --silent --show-error --location --head "$tarball_url"');
-    expect(verifier).toContain('Public npm verification timed out');
+    expect(verifier).toContain('curl --fail --silent --show-error --location --head ${curl_auth[@]+"${curl_auth[@]}"} "$tarball_url"');
+    expect(verifier).toContain('Registry verification timed out');
+    // #1346: the registry is the portal's, read with the release read key
+    expect(verifier).toContain('https://devaudit.ai/api/npm/');
+    expect(verifier).toContain('NPM_PUBLICATION_READ_KEY');
   });
 
   it('provenance requires a real ci.yml Quality Gates success on the latest code-bearing commit (#971)', () => {

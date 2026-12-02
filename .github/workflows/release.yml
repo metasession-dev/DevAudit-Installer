@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'release (default): publish every package and create the GitHub Release. core-prerelease: publish ONLY @metasession.co/devaudit-core as <version>-next.<short sha> on the npm "next" tag, from develop (DevAudit-Installer#1116, decision M8); no release, no git tag.'
+        description: 'release (default): publish every package and create the GitHub Release. core-prerelease: publish ONLY @metasession.co/devaudit-core as <version>-next.<short sha> on the DevAudit registry "next" tag, from develop (DevAudit-Installer#1116, decision M8); no release, no git tag.'
         type: choice
         options:
           - release
@@ -18,18 +18,24 @@ on:
 
 permissions:
   contents: write   # for `gh release create`
-  id-token: write   # for `npm publish --provenance` (SLSA)
 
 jobs:
   publish:
-    name: Publish 6 packages to npmjs.org + create GitHub Release
+    name: Publish 6 packages to the DevAudit portal + create GitHub Release
     # A tag push always releases; a manual run releases unless it asked for the core prerelease.
     if: github.event_name == 'push' || inputs.mode != 'core-prerelease'
     runs-on: ubuntu-latest
     env:
-      # npm can show a version's metadata minutes before its tarball URL answers (1.10.0: more than
-      # five minutes), so the verifier waits up to 10 minutes per package (devaudit-installer#1091).
-      # The job is resumable: re-running it skips every package already on npm.
+      # DevAudit-Installer#1346 D5: packages go to the DevAudit portal's npm registry, never to public npm.
+      # DEVAUDIT_PUBLISH_TOKEN is the publish route's bearer token; it can write but not read the registry, so the
+      # verify steps read with DEVAUDIT_RELEASE_READ_KEY (a viewer API key of Metasession's own DevAudit project).
+      DEVAUDIT_PUBLISH_TOKEN: ${{ secrets.DEVAUDIT_PUBLISH_TOKEN }}
+      DEVAUDIT_RELEASE_READ_KEY: ${{ secrets.DEVAUDIT_RELEASE_READ_KEY }}
+      NPM_PUBLICATION_REGISTRY: https://devaudit.ai/api/npm/
+      NPM_PUBLICATION_READ_KEY: ${{ secrets.DEVAUDIT_RELEASE_READ_KEY }}
+      # The registry can show a version's metadata before its tarball answers, so the verifier waits up to 10
+      # minutes per package (devaudit-installer#1091). The job is resumable: the publish route answers 409 for a
+      # version that exists, which publish-to-portal.sh treats as done.
       NPM_PUBLICATION_VERIFY_ATTEMPTS: '40'
       NPM_PUBLICATION_VERIFY_INTERVAL_SECONDS: '15'
     steps:
@@ -46,15 +52,18 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-          registry-url: 'https://registry.npmjs.org'
 
-      # Trusted Publishing (OIDC) needs npm >= 11.5.1; actions/setup-node's
-      # bundled npm on node 22 predates that, so upgrade explicitly. No
-      # NPM_TOKEN / NODE_AUTH_TOKEN is used anywhere below — npm exchanges
-      # this job's `id-token: write` OIDC token for a short-lived publish
-      # token per-package, scoped to this exact repo + workflow file.
-      - name: Ensure npm supports OIDC Trusted Publishing
-        run: npm install -g npm@latest
+      # The DevAudit registry needs the two npm config lines `devaudit auth login` writes (WP3). The verify steps
+      # read with the release read key; nothing here can publish.
+      - name: Configure the DevAudit npm registry for verification
+        run: |
+          set -euo pipefail
+          if [ -z "${DEVAUDIT_RELEASE_READ_KEY:-}" ]; then
+            echo "::error::The DEVAUDIT_RELEASE_READ_KEY secret is not set: create a viewer API key on Metasession's own DevAudit project and save it as that secret."
+            exit 1
+          fi
+          npm config set --location=user @metasession.co:registry https://devaudit.ai/api/npm/
+          npm config set --location=user //devaudit.ai/api/npm/:_authToken "$DEVAUDIT_RELEASE_READ_KEY"
 
       # ----- Step 1: plugin-sdk (no internal deps) -----
       - name: plugin-sdk — install + build + publish
@@ -62,22 +71,9 @@ jobs:
         run: |
           npm install --legacy-peer-deps
           npm run build
-          # Idempotency (resumable release): a prior run of this workflow may
-          # have already published this exact version before failing on a
-          # LATER package (e.g. the public-installability verify step timing
-          # out on registry propagation lag, not an actual publish failure).
-          # Re-running the whole job would otherwise hard-fail here on
-          # "cannot publish over the previously published version" before
-          # ever reaching the packages that still genuinely need publishing.
-          NAME=$(jq -r .name package.json)
-          VER=$(jq -r .version package.json)
-          if npm view "${NAME}@${VER}" version >/dev/null 2>&1; then
-            echo "${NAME}@${VER} is already published — skipping (resumable release)."
-          else
-            npm publish --provenance --access public
-          fi
+          bash "${GITHUB_WORKSPACE}/scripts/publish-to-portal.sh" .
 
-      - name: Verify plugin-sdk is publicly installable
+      - name: Verify plugin-sdk is installable from the DevAudit registry
         run: bash scripts/verify-npm-publication.sh @metasession.co/devaudit-plugin-sdk "$(jq -r .version plugin-sdk/package.json)"
 
       # ----- Step 1b: core (no internal deps; DevAudit-Installer#1116 WP1) -----
@@ -88,15 +84,9 @@ jobs:
           npm install --legacy-peer-deps
           npm run build
           npm test
-          NAME=$(jq -r .name package.json)
-          VER=$(jq -r .version package.json)
-          if npm view "${NAME}@${VER}" version >/dev/null 2>&1; then
-            echo "${NAME}@${VER} is already published — skipping (resumable release)."
-          else
-            npm publish --provenance --access public
-          fi
+          bash "${GITHUB_WORKSPACE}/scripts/publish-to-portal.sh" .
 
-      - name: Verify core is publicly installable
+      - name: Verify core is installable from the DevAudit registry
         run: bash scripts/verify-npm-publication.sh @metasession.co/devaudit-core "$(jq -r .version core/package.json)"
 
       # ----- Step 2: rewrite file:../plugin-sdk and file:../core → ^X.Y.Z in dependents -----
@@ -135,15 +125,9 @@ jobs:
         run: |
           npm install --legacy-peer-deps
           npm run build
-          NAME=$(jq -r .name package.json)
-          VER=$(jq -r .version package.json)
-          if npm view "${NAME}@${VER}" version >/dev/null 2>&1; then
-            echo "${NAME}@${VER} is already published — skipping (resumable release)."
-          else
-            npm publish --provenance --access public
-          fi
+          bash "${GITHUB_WORKSPACE}/scripts/publish-to-portal.sh" .
 
-      - name: Verify CLI is publicly installable
+      - name: Verify CLI is installable from the DevAudit registry
         run: bash scripts/verify-npm-publication.sh @metasession.co/devaudit-cli "$(jq -r .version cli/package.json)"
 
       # ----- Step 4: plugins -----
@@ -152,15 +136,9 @@ jobs:
         run: |
           npm install --legacy-peer-deps
           npm run build
-          NAME=$(jq -r .name package.json)
-          VER=$(jq -r .version package.json)
-          if npm view "${NAME}@${VER}" version >/dev/null 2>&1; then
-            echo "${NAME}@${VER} is already published — skipping (resumable release)."
-          else
-            npm publish --provenance --access public
-          fi
+          bash "${GITHUB_WORKSPACE}/scripts/publish-to-portal.sh" .
 
-      - name: Verify Prisma plugin is publicly installable
+      - name: Verify Prisma plugin is installable from the DevAudit registry
         run: bash scripts/verify-npm-publication.sh @metasession.co/devaudit-plugin-prisma "$(jq -r .version plugins/devaudit-plugin-prisma/package.json)"
 
       - name: evidence-export plugin — install + build + publish
@@ -168,33 +146,26 @@ jobs:
         run: |
           npm install --legacy-peer-deps
           npm run build
-          NAME=$(jq -r .name package.json)
-          VER=$(jq -r .version package.json)
-          if npm view "${NAME}@${VER}" version >/dev/null 2>&1; then
-            echo "${NAME}@${VER} is already published — skipping (resumable release)."
-          else
-            npm publish --provenance --access public
-          fi
+          bash "${GITHUB_WORKSPACE}/scripts/publish-to-portal.sh" .
 
-      - name: Verify evidence-export plugin is publicly installable
+      - name: Verify evidence-export plugin is installable from the DevAudit registry
         run: bash scripts/verify-npm-publication.sh @metasession.co/devaudit-plugin-evidence-export "$(jq -r .version plugins/devaudit-plugin-evidence-export/package.json)"
 
       # ----- Step 5: devaudit-sdlc engine (#244) -----
       - name: devaudit-sdlc — publish
         working-directory: sdlc
         run: |
-          NAME=$(jq -r .name package.json)
-          VER=$(jq -r .version package.json)
-          if npm view "${NAME}@${VER}" version >/dev/null 2>&1; then
-            echo "${NAME}@${VER} is already published — skipping (resumable release)."
-          else
-            npm publish --provenance --access public
-          fi
+          bash "${GITHUB_WORKSPACE}/scripts/publish-to-portal.sh" .
 
-      - name: Verify SDLC engine is publicly installable
+      - name: Verify SDLC engine is installable from the DevAudit registry
         run: bash scripts/verify-npm-publication.sh @metasession.co/devaudit-sdlc "$(jq -r .version sdlc/package.json)"
 
-      # ----- Step 6: GitHub Release with auto-generated notes -----
+      # ----- Step 6: the public documents (DevAudit-Installer#1346 D6) -----
+      # docs/public-docs.txt is the allowlist; the portal replaces its stored copy with exactly this set.
+      - name: Publish the public documents to the DevAudit portal
+        run: bash scripts/publish-public-docs.sh
+
+      # ----- Step 7: GitHub Release with auto-generated notes -----
       # GITHUB_REF_NAME is set for both trigger types (the branch name on
       # workflow_dispatch, the tag name on a tag push) — it's never empty,
       # so a `${GITHUB_REF_NAME:-...}` fallback can't distinguish them and
@@ -218,17 +189,20 @@ jobs:
 
   # DevAudit-Installer#1116 decision M8: the portal (devaudit#928) needs @metasession.co/devaudit-core
   # before the release that first publishes it. This manual job publishes ONLY core, as a prerelease on
-  # the npm "next" tag, from develop. It lives in this file because npm allows one Trusted Publisher per
-  # package, bound to one workflow file (owner action O1). It never publishes another package, never
-  # moves the "latest" tag, and never creates a git tag or a GitHub Release.
+  # the registry's "next" tag, from develop. It never publishes another package, never moves the "latest"
+  # tag, and never creates a git tag or a GitHub Release. (Since #1346 it publishes to the DevAudit
+  # portal's registry, not public npm.)
   core-prerelease:
-    name: Publish a core prerelease (npm next tag) for the portal
+    name: Publish a core prerelease (next tag) to the DevAudit portal registry
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'core-prerelease'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write   # for `npm publish --provenance` (SLSA)
     env:
+      DEVAUDIT_PUBLISH_TOKEN: ${{ secrets.DEVAUDIT_PUBLISH_TOKEN }}
+      DEVAUDIT_RELEASE_READ_KEY: ${{ secrets.DEVAUDIT_RELEASE_READ_KEY }}
+      NPM_PUBLICATION_REGISTRY: https://devaudit.ai/api/npm/
+      NPM_PUBLICATION_READ_KEY: ${{ secrets.DEVAUDIT_RELEASE_READ_KEY }}
       NPM_PUBLICATION_VERIFY_ATTEMPTS: '40'
       NPM_PUBLICATION_VERIFY_INTERVAL_SECONDS: '15'
     steps:
@@ -243,10 +217,18 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-          registry-url: 'https://registry.npmjs.org'
 
-      - name: Ensure npm supports OIDC Trusted Publishing
-        run: npm install -g npm@latest
+      # The DevAudit registry needs the two npm config lines `devaudit auth login` writes (WP3). The verify steps
+      # read with the release read key; nothing here can publish.
+      - name: Configure the DevAudit npm registry for verification
+        run: |
+          set -euo pipefail
+          if [ -z "${DEVAUDIT_RELEASE_READ_KEY:-}" ]; then
+            echo "::error::The DEVAUDIT_RELEASE_READ_KEY secret is not set: create a viewer API key on Metasession's own DevAudit project and save it as that secret."
+            exit 1
+          fi
+          npm config set --location=user @metasession.co:registry https://devaudit.ai/api/npm/
+          npm config set --location=user //devaudit.ai/api/npm/:_authToken "$DEVAUDIT_RELEASE_READ_KEY"
 
       - name: core — set the prerelease version (not committed), build, test, publish to the next tag
         working-directory: core
@@ -261,12 +243,8 @@ jobs:
           npm install --legacy-peer-deps
           npm run build
           npm test
-          NAME=$(jq -r .name package.json)
-          if npm view "${NAME}@${VER}" version >/dev/null 2>&1; then
-            echo "${NAME}@${VER} is already published — skipping."
-          else
-            npm publish --provenance --access public --tag next
-          fi
+          # The portal derives the dist-tag from the version: a prerelease is `next`, never `latest`.
+          bash "${GITHUB_WORKSPACE}/scripts/publish-to-portal.sh" .
 
-      - name: Verify the core prerelease is publicly installable
+      - name: Verify the core prerelease is installable from the DevAudit registry
         run: bash scripts/verify-npm-publication.sh @metasession.co/devaudit-core "$(jq -r .version core/package.json)"

@@ -113,6 +113,10 @@ This repository uses a **GitFlow** branching model with five branch types:
 | `docs/` | Operator docs + design docs (including `devaudit-cli/` build plan + ADR) |
 | `docs/ADR/` | Architectural Decision Records — immutable history |
 
+## Publishing a release
+
+Only a maintainer publishes, through `release.yml` on a tag (see [`docs/devaudit-release-procedure.md`](./docs/devaudit-release-procedure.md)). Packages go to the DevAudit portal's npm registry with `scripts/publish-to-portal.sh <package-dir>` (needs `DEVAUDIT_PUBLISH_TOKEN`; a stray `npm publish` also goes there, because each package's `publishConfig.registry` is the portal's, never public npm), and the public documents listed in `docs/public-docs.txt` with `scripts/publish-public-docs.sh`. Reading the registry needs `devaudit auth login`.
+
 ## Licensing of contributions
 
 Contributions are made by Metasession Limited staff and contractors; all rights in them belong to Metasession Limited.
