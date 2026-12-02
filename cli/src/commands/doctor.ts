@@ -34,6 +34,7 @@ import { ciPipelineCheck } from './doctor-ci-pipeline.js';
 import { ciCycleCheck, type CiCycleDeps } from './doctor-ci-cycle.js';
 import { subscriptionCheck, type SubscriptionDeps } from './doctor-subscription.js';
 import { releaseSecretsCheck, type ReleaseSecretsDeps } from './doctor-release-secrets.js';
+import { portalAddressCheck, type PortalAddressDeps } from './doctor-portal-address.js';
 import type { Gap } from '@metasession.co/devaudit-core';
 import { commitsInRange, refExists, reqHasCommits } from '../lib/req-commits.js';
 
@@ -60,6 +61,8 @@ export interface DoctorOptions {
   readonly subscriptionDeps?: SubscriptionDeps;
   /** Test seam for the #1357 `release-secrets` check (gh runner). */
   readonly releaseSecretsDeps?: ReleaseSecretsDeps;
+  /** Test seam for the #1365 `portal-address` check (gh runner). */
+  readonly portalAddressDeps?: PortalAddressDeps;
   /** Test seam for the #1098 `agent-permissions` check (no reads of the real home in tests). */
   readonly agentPermissionsDeps?: Partial<AgentPermissionsDeps>;
   /** Test seam for the #1116 WP8 checks (portal reads, gh runner, test groups). */
@@ -878,6 +881,8 @@ export async function collectDoctorState(options: DoctorOptions = {}, scope: { r
     ...(consumer ? [await timed('ci-cycle', () => ciCycleCheck(consumer, options.ciCycleDeps, { skipLive: scope.skipDurations }))] : []),
     // DevAudit-Installer#1346 D4: the project's organisation has an active subscription (read from the portal; non-gating).
     ...(consumer && !scope.skipDurations ? [await timed('subscription', () => subscriptionCheck(consumer, options.subscriptionDeps))] : []),
+    // DevAudit-Installer#1365: will the CI subscription check know which server to ask (devaudit.base_url, or the DEVAUDIT_BASE_URL secret or variable)?
+    ...(consumer ? [await timed('portal-address', () => portalAddressCheck(consumer, options.portalAddressDeps))] : []),
   ];
   // DevAudit-Installer#1116 WP15: runs after test-tiers and preset-drift and reads their result.
   const onboardingChecks: readonly CheckResult[] = consumer
