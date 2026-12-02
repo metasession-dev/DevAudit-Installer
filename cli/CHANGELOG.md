@@ -22,7 +22,7 @@ All notable changes to `@metasession.co/devaudit-cli` are documented here. The C
 
 ### Doctor
 
-- **`devaudit doctor` checks the installer's release secrets, and `doctor --fix` creates the read key** (#1357). Inside the DevAudit installer repository only, a new `release-secrets` check reports `DEVAUDIT_RELEASE_READ_KEY` and `DEVAUDIT_PUBLISH_TOKEN` when they are not repository secrets. `doctor --fix` (a maintainer, at a terminal, with their own token) issues the read-only key on the repository's DevAudit project and stores it with `gh secret set`; the value is never printed. Nothing changes for any other repository.
+- **`devaudit doctor` checks the installer's release secrets, and `doctor --fix` creates the read key** (#1357). Inside the DevAudit installer repository only, a new `release-secrets` check reports `DEVAUDIT_RELEASE_READ_KEY` and `DEVAUDIT_PUBLISH_TOKEN` when they are not repository secrets. `doctor --fix` (a maintainer, at a terminal, with their own token) issues the read-only key on the repository's DevAudit project and stores it with `gh secret set`; the value is never printed. Nothing changes for any other repository. (`doctor --fix` applies only these proposals in a directory with no `sdlc-config.json`, #1359.)
 
 ### Distribution
 
