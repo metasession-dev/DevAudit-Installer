@@ -72,6 +72,10 @@ check "the request goes to /api/entitlement with the key" "url: https://devaudit
   "$(tr '\n' ' ' < "$WORK/curl.log" | sed 's/ $//' | sed 's/\(url: [^ ]*\) \(header: Authorization: Bearer key-1\)/\1 \2/; s/\(header: Authorization: Bearer key-1\) \(url: [^ ]*\)/\2 \1/')"
 
 printf '{"devaudit":{"base_url":"https://devaudit.ai/"}}' > "$CONFIG"
+check "the repository variable is the last fallback (a project that only has it keeps passing)" "0|DevAudit subscription active (plan pro, organisation acme)." \
+  "$(run CONFIG_FILE="$WORK/empty.json" DEVAUDIT_BASE_URL_SECRET= DEVAUDIT_BASE_URL_VAR=https://devaudit.ai FAKE_BODY='{"entitled":true,"planId":"pro","organisationSlug":"acme"}')"
+check "the secret wins over the variable" "url: https://devaudit.ai/api/entitlement" \
+  "$(run CONFIG_FILE="$WORK/empty.json" DEVAUDIT_BASE_URL_SECRET=https://devaudit.ai DEVAUDIT_BASE_URL_VAR=https://other.example FAKE_BODY='{"entitled":true}' >/dev/null; grep '^url:' "$WORK/curl.log")"
 check "the config base URL wins over the secret, and a trailing slash is dropped" "url: https://devaudit.ai/api/entitlement" \
   "$(run DEVAUDIT_BASE_URL_SECRET=https://other.example FAKE_BODY='{"entitled":true}' >/dev/null; grep '^url:' "$WORK/curl.log")"
 

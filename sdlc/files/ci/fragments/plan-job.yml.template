@@ -40,6 +40,8 @@
         env:
           DEVAUDIT_API_KEY: ${{ secrets.{{API_KEY_SECRET}} }}
           DEVAUDIT_BASE_URL_SECRET: ${{ secrets.DEVAUDIT_BASE_URL }}
+          # The deprecated repository variable some projects still use instead of devaudit.base_url (#1361).
+          DEVAUDIT_BASE_URL_VAR: ${{ vars.DEVAUDIT_BASE_URL }}
           API_KEY_SECRET_NAME: {{API_KEY_SECRET}}
         run: bash scripts/check-entitlement.sh
       - name: Decide what this run does

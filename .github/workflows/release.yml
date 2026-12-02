@@ -27,8 +27,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # DevAudit-Installer#1346 D5: packages go to the DevAudit portal's npm registry, never to public npm.
-      # DEVAUDIT_PUBLISH_TOKEN is the publish route's bearer token; it can write but not read the registry, so the
-      # verify steps read with DEVAUDIT_RELEASE_READ_KEY (a viewer API key of Metasession's own DevAudit project).
+      # DEVAUDIT_PUBLISH_TOKEN is the publish route's bearer token; it can write but not read the registry. The
+      # verify steps read it back with DEVAUDIT_RELEASE_READ_KEY (a viewer API key) when that secret exists; it is
+      # optional (#1361): without it the steps are skipped and the release procedure's own check applies.
       DEVAUDIT_PUBLISH_TOKEN: ${{ secrets.DEVAUDIT_PUBLISH_TOKEN }}
       DEVAUDIT_RELEASE_READ_KEY: ${{ secrets.DEVAUDIT_RELEASE_READ_KEY }}
       NPM_PUBLICATION_REGISTRY: https://devaudit.ai/api/npm/
@@ -54,16 +55,17 @@ jobs:
           node-version: '22'
 
       # The DevAudit registry needs the two npm config lines `devaudit auth login` writes (WP3). The verify steps
-      # read with the release read key; nothing here can publish.
+      # read with the optional release read key; nothing here can publish.
       - name: Configure the DevAudit npm registry for verification
+        if: env.DEVAUDIT_RELEASE_READ_KEY != ''
         run: |
           set -euo pipefail
-          if [ -z "${DEVAUDIT_RELEASE_READ_KEY:-}" ]; then
-            echo "::error::The DEVAUDIT_RELEASE_READ_KEY secret is not set. A maintainer runs 'devaudit doctor --fix' in this repository (after 'devaudit auth login'): it issues a read-only key on this repository's DevAudit project and stores it as that secret."
-            exit 1
-          fi
           npm config set --location=user @metasession.co:registry https://devaudit.ai/api/npm/
           npm config set --location=user //devaudit.ai/api/npm/:_authToken "$DEVAUDIT_RELEASE_READ_KEY"
+
+      - name: Note that the registry read-back is skipped
+        if: env.DEVAUDIT_RELEASE_READ_KEY == ''
+        run: echo "::notice::DEVAUDIT_RELEASE_READ_KEY is not set, so the DevAudit registry is not read back after publishing. A package is stored when the publish route answers 201 (or 409 if it already exists). Verify the published packages yourself, as in docs/devaudit-release-procedure.md, Phase 4 step 5."
 
       # ----- Step 1: plugin-sdk (no internal deps) -----
       - name: plugin-sdk — install + build + publish
@@ -74,6 +76,7 @@ jobs:
           bash "${GITHUB_WORKSPACE}/scripts/publish-to-portal.sh" .
 
       - name: Verify plugin-sdk is installable from the DevAudit registry
+        if: env.DEVAUDIT_RELEASE_READ_KEY != ''
         run: bash scripts/verify-npm-publication.sh @metasession.co/devaudit-plugin-sdk "$(jq -r .version plugin-sdk/package.json)"
 
       # ----- Step 1b: core (no internal deps; DevAudit-Installer#1116 WP1) -----
@@ -87,6 +90,7 @@ jobs:
           bash "${GITHUB_WORKSPACE}/scripts/publish-to-portal.sh" .
 
       - name: Verify core is installable from the DevAudit registry
+        if: env.DEVAUDIT_RELEASE_READ_KEY != ''
         run: bash scripts/verify-npm-publication.sh @metasession.co/devaudit-core "$(jq -r .version core/package.json)"
 
       # ----- Step 2: rewrite file:../plugin-sdk and file:../core → ^X.Y.Z in dependents -----
@@ -128,6 +132,7 @@ jobs:
           bash "${GITHUB_WORKSPACE}/scripts/publish-to-portal.sh" .
 
       - name: Verify CLI is installable from the DevAudit registry
+        if: env.DEVAUDIT_RELEASE_READ_KEY != ''
         run: bash scripts/verify-npm-publication.sh @metasession.co/devaudit-cli "$(jq -r .version cli/package.json)"
 
       # ----- Step 4: plugins -----
@@ -139,6 +144,7 @@ jobs:
           bash "${GITHUB_WORKSPACE}/scripts/publish-to-portal.sh" .
 
       - name: Verify Prisma plugin is installable from the DevAudit registry
+        if: env.DEVAUDIT_RELEASE_READ_KEY != ''
         run: bash scripts/verify-npm-publication.sh @metasession.co/devaudit-plugin-prisma "$(jq -r .version plugins/devaudit-plugin-prisma/package.json)"
 
       - name: evidence-export plugin — install + build + publish
@@ -149,6 +155,7 @@ jobs:
           bash "${GITHUB_WORKSPACE}/scripts/publish-to-portal.sh" .
 
       - name: Verify evidence-export plugin is installable from the DevAudit registry
+        if: env.DEVAUDIT_RELEASE_READ_KEY != ''
         run: bash scripts/verify-npm-publication.sh @metasession.co/devaudit-plugin-evidence-export "$(jq -r .version plugins/devaudit-plugin-evidence-export/package.json)"
 
       # ----- Step 5: devaudit-sdlc engine (#244) -----
@@ -158,6 +165,7 @@ jobs:
           bash "${GITHUB_WORKSPACE}/scripts/publish-to-portal.sh" .
 
       - name: Verify SDLC engine is installable from the DevAudit registry
+        if: env.DEVAUDIT_RELEASE_READ_KEY != ''
         run: bash scripts/verify-npm-publication.sh @metasession.co/devaudit-sdlc "$(jq -r .version sdlc/package.json)"
 
       # ----- Step 6: the public documents (DevAudit-Installer#1346 D6) -----
@@ -219,16 +227,17 @@ jobs:
           node-version: '22'
 
       # The DevAudit registry needs the two npm config lines `devaudit auth login` writes (WP3). The verify steps
-      # read with the release read key; nothing here can publish.
+      # read with the optional release read key; nothing here can publish.
       - name: Configure the DevAudit npm registry for verification
+        if: env.DEVAUDIT_RELEASE_READ_KEY != ''
         run: |
           set -euo pipefail
-          if [ -z "${DEVAUDIT_RELEASE_READ_KEY:-}" ]; then
-            echo "::error::The DEVAUDIT_RELEASE_READ_KEY secret is not set: create a viewer API key on Metasession's own DevAudit project and save it as that secret."
-            exit 1
-          fi
           npm config set --location=user @metasession.co:registry https://devaudit.ai/api/npm/
           npm config set --location=user //devaudit.ai/api/npm/:_authToken "$DEVAUDIT_RELEASE_READ_KEY"
+
+      - name: Note that the registry read-back is skipped
+        if: env.DEVAUDIT_RELEASE_READ_KEY == ''
+        run: echo "::notice::DEVAUDIT_RELEASE_READ_KEY is not set, so the DevAudit registry is not read back after publishing. A package is stored when the publish route answers 201 (or 409 if it already exists). Verify the published packages yourself, as in docs/devaudit-release-procedure.md, Phase 4 step 5."
 
       - name: core — set the prerelease version (not committed), build, test, publish to the next tag
         working-directory: core
@@ -247,4 +256,5 @@ jobs:
           bash "${GITHUB_WORKSPACE}/scripts/publish-to-portal.sh" .
 
       - name: Verify the core prerelease is installable from the DevAudit registry
+        if: env.DEVAUDIT_RELEASE_READ_KEY != ''
         run: bash scripts/verify-npm-publication.sh @metasession.co/devaudit-core "$(jq -r .version core/package.json)"

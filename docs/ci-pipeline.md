@@ -83,7 +83,7 @@ A pull request from `hotfix/*` or `fix/hotfix-*` into the release branch runs th
 
 ## Subscription check
 
-DevAudit is subscription-only (DevAudit-Installer#1346). The `plan` job starts with the step `Check DevAudit subscription` (`scripts/check-entitlement.sh`), which asks the portal `GET <base url>/api/entitlement` with the target's API key. Because `Quality Gates` fails when `plan` does not succeed, nothing else in `ci.yml` changes. The base URL is `devaudit.base_url` in `sdlc-config.json`, else the `DEVAUDIT_BASE_URL` secret.
+DevAudit is subscription-only (DevAudit-Installer#1346). The `plan` job starts with the step `Check DevAudit subscription` (`scripts/check-entitlement.sh`), which asks the portal `GET <base url>/api/entitlement` with the target's API key. Because `Quality Gates` fails when `plan` does not succeed, nothing else in `ci.yml` changes. The base URL is `devaudit.base_url` in `sdlc-config.json`, else the `DEVAUDIT_BASE_URL` secret, else the deprecated repository variable of the same name (so a project that only has the variable keeps passing).
 
 | Condition | Result |
 | --- | --- |

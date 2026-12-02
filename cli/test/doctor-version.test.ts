@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cliVersionCheck, compareVersions, fetchLatestCliVersion, parseVersion, LATEST_URL } from '../src/commands/doctor-version.js';
+import { cliVersionCheck, compareVersions, fetchLatestCliVersion, packumentUrl, parseVersion } from '../src/commands/doctor-version.js';
 import { CHECK_EXPLANATIONS, gapsFromCheck } from '../src/lib/doctor-explain.js';
 
 // DevAudit-Installer#1265 — doctor warns when the installed CLI or the last sync is behind the latest published.
@@ -93,23 +93,57 @@ describe('cliVersionCheck', () => {
   });
 });
 
-describe('fetchLatestCliVersion', () => {
+describe('fetchLatestCliVersion (the DevAudit registry, DevAudit-Installer#1346)', () => {
   const fake = (res: () => Promise<Response>) => (async () => res()) as unknown as typeof fetch;
+  const auth = { token: 'mctok_x', baseUrl: 'https://devaudit.example/' };
 
-  it('reads the version of the latest dist-tag', async () => {
+  it('reads dist-tags.latest of the CLI packument with the signed-in token', async () => {
     let url = '';
-    const impl = (async (u: string) => ((url = u), new Response(JSON.stringify({ name: '@metasession.co/devaudit-cli', version: '1.15.0' })))) as unknown as typeof fetch;
-    expect(await fetchLatestCliVersion(impl)).toBe('1.15.0');
-    expect(url).toBe(LATEST_URL);
-    expect(url).toContain('@metasession.co%2Fdevaudit-cli/latest');
+    let header: string | undefined;
+    const impl = (async (u: string, init: RequestInit) => {
+      url = u;
+      header = (init.headers as Record<string, string>)['authorization'];
+      return new Response(JSON.stringify({ name: '@metasession.co/devaudit-cli', 'dist-tags': { latest: '2.0.0', next: '2.1.0-rc.1' } }));
+    }) as unknown as typeof fetch;
+    expect(await fetchLatestCliVersion(auth, impl)).toBe('2.0.0');
+    expect(url).toBe(packumentUrl(auth.baseUrl));
+    expect(url).toBe('https://devaudit.example/api/npm/@metasession.co/devaudit-cli');
+    expect(header).toBe('Bearer mctok_x');
   });
 
-  it('is null on an error status, a network failure, a timeout, or an answer that has no version', async () => {
-    expect(await fetchLatestCliVersion(fake(async () => new Response('', { status: 503 })))).toBeNull();
-    expect(await fetchLatestCliVersion(fake(async () => Promise.reject(new Error('offline'))))).toBeNull();
-    expect(await fetchLatestCliVersion(fake(async () => Promise.reject(new DOMException('timed out', 'TimeoutError'))))).toBeNull();
-    expect(await fetchLatestCliVersion(fake(async () => new Response('{"name":"x"}')))).toBeNull();
-    expect(await fetchLatestCliVersion(fake(async () => new Response('<html>')))).toBeNull();
-    expect(await fetchLatestCliVersion(fake(async () => new Response('{"version":"latest"}')))).toBeNull();
+  it('is null on a refusal, a network failure, a timeout, or an answer without a latest version', async () => {
+    for (const status of [401, 402, 404, 503]) expect(await fetchLatestCliVersion(auth, fake(async () => new Response('{}', { status })))).toBeNull();
+    expect(await fetchLatestCliVersion(auth, fake(async () => Promise.reject(new Error('offline'))))).toBeNull();
+    expect(await fetchLatestCliVersion(auth, fake(async () => Promise.reject(new DOMException('timed out', 'TimeoutError'))))).toBeNull();
+    expect(await fetchLatestCliVersion(auth, fake(async () => new Response('{"name":"x"}')))).toBeNull();
+    expect(await fetchLatestCliVersion(auth, fake(async () => new Response('{"dist-tags":{"next":"2.0.0-rc.1"}}')))).toBeNull();
+    expect(await fetchLatestCliVersion(auth, fake(async () => new Response('<html>')))).toBeNull();
+    expect(await fetchLatestCliVersion(auth, fake(async () => new Response('{"dist-tags":{"latest":"latest"}}')))).toBeNull();
+  });
+});
+
+describe('cliVersionCheck without the injected reader (DevAudit-Installer#1346)', () => {
+  const consumer = (synced: string) => ({ cfg: { devaudit_synced_version: synced } });
+  it('says to sign in, and reads nothing, when there is no token', async () => {
+    const r = await cliVersionCheck(consumer('1.0.0'), { auth: async () => null, env: {} as NodeJS.ProcessEnv });
+    expect(r.ok).toBe(true);
+    expect(r.findings).toBeUndefined();
+    expect(r.detail).toContain('devaudit auth login');
+  });
+
+  it('reads the server named by the project configuration before the token\'s own', async () => {
+    const realFetch = globalThis.fetch;
+    const seen: string[] = [];
+    globalThis.fetch = (async (u: string) => (seen.push(u), new Response(JSON.stringify({ 'dist-tags': { latest: '2.0.0' } })))) as unknown as typeof fetch;
+    try {
+      const configured = { cfg: { devaudit_synced_version: '1.16.0', devaudit: { base_url: 'https://portal.example' } } };
+      const r = await cliVersionCheck(configured, { auth: async () => ({ token: 't', baseUrl: 'https://devaudit.ai' }), cliVersion: '2.0.0', env: {} as NodeJS.ProcessEnv });
+      expect(seen).toEqual(['https://portal.example/api/npm/@metasession.co/devaudit-cli']);
+      expect(r.findings!.map((f) => f.subject)).toEqual(['synced-version']);
+      await cliVersionCheck(consumer('1.0.0'), { auth: async () => ({ token: 't', baseUrl: 'https://devaudit.ai' }), cliVersion: '2.0.0', env: {} as NodeJS.ProcessEnv });
+      expect(seen[1]).toBe('https://devaudit.ai/api/npm/@metasession.co/devaudit-cli');
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 });

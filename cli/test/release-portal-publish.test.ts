@@ -34,7 +34,7 @@ describe('release.yml publishes to the DevAudit portal', () => {
     expect(source).not.toContain('npm view "${NAME}@${VER}"');
   });
 
-  it('uses the publish token for writing and the release read key for the verify steps only', () => {
+  it('uses the publish token for writing; the release read key is optional and only for the verify steps (#1361)', () => {
     const job = workflow.jobs['publish']!;
     expect(job.env!['DEVAUDIT_PUBLISH_TOKEN']).toBe('${{ secrets.DEVAUDIT_PUBLISH_TOKEN }}');
     expect(job.env!['DEVAUDIT_RELEASE_READ_KEY']).toBe('${{ secrets.DEVAUDIT_RELEASE_READ_KEY }}');
@@ -44,6 +44,13 @@ describe('release.yml publishes to the DevAudit portal', () => {
     expect(configure).toBeGreaterThanOrEqual(0);
     expect(configure).toBeLessThan(firstVerify);
     expect(job.steps[configure]!.run).toContain('//devaudit.ai/api/npm/:_authToken');
+    // every step that needs the read key is skipped without it, and one says so; nothing fails for want of it
+    const needsKey = (s: Step) => (s as Step & { if?: string }).if;
+    expect(needsKey(job.steps[configure]!)).toBe("env.DEVAUDIT_RELEASE_READ_KEY != ''");
+    for (const s of job.steps.filter((x) => (x.run ?? '').includes('verify-npm-publication.sh'))) expect(needsKey(s), s.name).toBe("env.DEVAUDIT_RELEASE_READ_KEY != ''");
+    const note = job.steps.find((s) => s.name === 'Note that the registry read-back is skipped');
+    expect(needsKey(note!)).toBe("env.DEVAUDIT_RELEASE_READ_KEY == ''");
+    expect(source).not.toContain('The DEVAUDIT_RELEASE_READ_KEY secret is not set');
   });
 
   it('publishes the public documents after the last package and before the GitHub Release', () => {

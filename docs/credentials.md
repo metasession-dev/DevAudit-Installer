@@ -40,10 +40,6 @@ The generated workflows read repository-level secrets and variables only (no job
 
 `devaudit scan` can create your account and save its report (see [`scan.md`](./scan.md#saving-the-report-and-getting-help-the-account-step)). The personal access token it receives from the browser sign-in is saved by the same function as `devaudit auth login` (`auth.json` in the CLI config folder, mode 0600), is never printed, logged or put in an environment variable, and is the only credential that can upload a report; your own viewer key, issued in the same step, is read-only and saved like `install` saves it. The uploader key stays CI-only and is never issued by `scan`.
 
-## The release read key (the installer repository only)
-
-One viewer key is not personal: `DEVAUDIT_RELEASE_READ_KEY`, a read-only key of the DevAudit installer's own DevAudit project, kept as a repository secret of that repository. Its release workflow reads the DevAudit npm registry with it to verify what it has published. It is never saved to `viewer-keys.json` and never used by a person or an agent. `devaudit doctor --fix` issues it (tier B: a maintainer, their own personal access token, a terminal) and stores it with `gh secret set`, the value never printed; see the `release-secrets` check in [`doctor.md`](./doctor.md).
-
 ## The viewer key
 
 A viewer key is read-only and personal: one key per person, per project, per machine, named `viewer:<your email>:<hostname>` (the email is `git config user.email`). The portal records the creator.

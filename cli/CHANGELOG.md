@@ -22,7 +22,9 @@ All notable changes to `@metasession.co/devaudit-cli` are documented here. The C
 
 ### Doctor
 
-- **`devaudit doctor` checks the installer's release secrets, and `doctor --fix` creates the read key** (#1357). Inside the DevAudit installer repository only, a new `release-secrets` check reports `DEVAUDIT_RELEASE_READ_KEY` and `DEVAUDIT_PUBLISH_TOKEN` when they are not repository secrets. `doctor --fix` (a maintainer, at a terminal, with their own token) issues the read-only key on the repository's DevAudit project and stores it with `gh secret set`; the value is never printed. Nothing changes for any other repository. (`doctor --fix` applies only these proposals in a directory with no `sdlc-config.json`, #1359.)
+- **`devaudit doctor` checks the installer's publish token** (#1357, #1361). Inside the DevAudit installer repository only, a new `release-secrets` check reports `DEVAUDIT_PUBLISH_TOKEN` when it is not a repository secret (guidance only: its value is held by whoever runs the DevAudit server). The release read key `DEVAUDIT_RELEASE_READ_KEY` is optional: the release reads the registry back when it is set and skips those steps otherwise. Nothing changes for any other repository.
+- **`devaudit doctor`'s `cli-version` reads the DevAudit registry** (#1361): public npm stops at 1.16.0, so from 2.0.0 the latest version comes from `<base url>/api/npm/` with your signed-in token (`devaudit auth login`); without a token the check is skipped and says so.
+- **The CI subscription check honours the repository variable `DEVAUDIT_BASE_URL`** (#1361), after `devaudit.base_url` and the secret, so a project that only has the older variable keeps passing `Quality Gates`.
 
 ### Distribution
 

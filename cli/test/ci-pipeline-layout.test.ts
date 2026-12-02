@@ -82,6 +82,7 @@ describe('the rendered ci.yml (#1335)', { timeout: 300_000 }, () => {
       expect(entitlement['env']).toEqual({
         DEVAUDIT_API_KEY: '${{ secrets.DEVAUDIT_API_KEY }}',
         DEVAUDIT_BASE_URL_SECRET: '${{ secrets.DEVAUDIT_BASE_URL }}',
+        DEVAUDIT_BASE_URL_VAR: '${{ vars.DEVAUDIT_BASE_URL }}',
         API_KEY_SECRET_NAME: 'DEVAUDIT_API_KEY',
       });
       // no other workflow reports the required check
