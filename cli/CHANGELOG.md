@@ -35,6 +35,7 @@ Planned as **2.0.0**: DevAudit becomes subscription-only and its packages move f
 
 ### Fixed
 
+- **`devaudit install` on a bare repository now generates the CI** (#1368): `update` only fills `scripts/` and `.github/workflows/` when they already exist, so an install into a new repository finished "onboarded" with no workflows, and a `ci.yml` added later failed in its `plan` job for want of `scripts/check-entitlement.sh`. `install` now creates both directories at the repository root before the sync (and says so in the step message); `update` is unchanged, an existing directory is untouched and a dry run creates nothing.
 - **`devaudit scan`'s sign-in points npm at the DevAudit registry** (#1363), as `devaudit auth login` does: before, it stored the token but left npm unable to install DevAudit packages.
 - **The `ci-cycle` doctor check measures a multi-target repository** (#1363): it read only `ci.yml`, so a repository with `ci-<target>.yml` files was never measured; it now reads the first of them when there is no `ci.yml`.
 
