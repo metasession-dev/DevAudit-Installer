@@ -126,7 +126,7 @@ or, without `--once`, a bounded poll loop that persists retry state in `.sdlc-pr
 
 When a finished REQ's release PR is closed unmerged, `sdlc-implementer` records the deferral in the repo (ticket `Release intent: deferred-to-next`, RTM `DEFERRED`, PR comment) and tells the absorbing release to list it under `Absorbed predecessor releases`. Deferring or resuming the portal release is an admin-only step (personal access token or portal session) which the skill hands to the operator (via `devaudit doctor --fix`, or manually) and never performs with CI/API/viewer keys; `devaudit doctor` diagnoses these states, and `devaudit doctor --fix` repairs them (local ticket/RTM edits after confirmation; portal defer/resume with the operator's own PAT, a typed reason and confirmation, never `--yes` alone).
 
-`sdlc-implementer` is **not** used for trivial / housekeeping changes (docs, formatting, dependency bumps, CI tweaks) — those skip the requirement and the ceremony. See [the change-type matrix](../docs/change-workflows.md) and the [trivial-change walkthrough](./files/_common/implementing-an-sdlc-issue.md#trivial-change-walkthrough).
+`sdlc-implementer` is **not** used for trivial / housekeeping changes (docs, formatting, dependency bumps, CI tweaks) — those skip the requirement and the ceremony. See [the change-type matrix](../docs/change-workflows.md) and the [trivial-change walkthrough](./src/blueprints/implementing-an-sdlc-issue.raw.md#trivial-change-escape-hatch).
 
 ### The SoT-alignment skill family
 

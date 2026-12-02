@@ -2,7 +2,7 @@
 
 The pure shared core of DevAudit. The `devaudit` CLI and the DevAudit portal both consume it, so a repository gets the same answer from either.
 
-> **Status:** new in the guided-onboarding work (DevAudit-Installer#1116). It holds the repository detection so far; the gap model, presets, the question registry and the local scan arrive in later work packages.
+> **Status:** introduced by the guided-onboarding work (DevAudit-Installer#1116). It holds the repository detection, the presets and onboarding questions, the gap model and the local scan's clause evaluation.
 
 ## Entry points
 

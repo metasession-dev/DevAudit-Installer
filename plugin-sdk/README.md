@@ -6,6 +6,8 @@ Contract types, manifest schema, and lifecycle hooks that DevAudit CLI plugins c
 
 ## Install
 
+The package is served by the DevAudit registry: sign in first ([Getting the CLI](https://devaudit.ai/docs/onboarding.md#getting-the-cli-sign-in-to-the-devaudit-registry)).
+
 ```sh
 npm install --save-dev @metasession.co/devaudit-plugin-sdk
 ```

@@ -59,7 +59,7 @@ You will need:
 - Your project slug (the name registered on the DevAudit portal)
 - Your stack (e.g. `node`, `python`) and host (e.g. `railway`, `vercel`)
 
-> Sign in first (`devaudit auth login`, or the commands on https://devaudit.ai/onboarding) so npm can reach the DevAudit registry.
+> Sign in first (`devaudit auth login`, or the two `npm config` lines in [Getting the CLI](https://devaudit.ai/docs/onboarding.md#getting-the-cli-sign-in-to-the-devaudit-registry) the first time) so npm can reach the DevAudit registry.
 
 ```bash
 DEVAUDIT_USER_TOKEN=your_token_here npx @metasession.co/devaudit-cli install --yes

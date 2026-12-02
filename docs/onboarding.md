@@ -7,13 +7,35 @@
 Onboarding replaces the legacy manual setup sequence with **two operator actions**:
 
 1. Issue a Personal Access Token at `https://devaudit.ai/settings/tokens`.
-2. Sign in first (`devaudit auth login`, or the commands on https://devaudit.ai/onboarding) so npm can reach the DevAudit registry, then run `npx @metasession.co/devaudit-cli@latest install <consumer-path>` with the token exported.
+2. Sign in to the DevAudit registry ([Getting the CLI](#getting-the-cli-sign-in-to-the-devaudit-registry): `devaudit auth login`, or two `npm config` lines the first time), then run `npx @metasession.co/devaudit-cli@latest install <consumer-path>` with the token exported.
 
 Everything else — DevAudit project creation, API key issuance, GitHub secrets/variables, hook framework install, branch protection, first template sync — is handled by the CLI.
 
-Onboarding is driven by the **`@metasession.co/devaudit-cli`** npm package (binary `devaudit`) — a cross-platform, native TypeScript tool with JSON output mode (`--json`) for CI. The package **ships the framework templates inside it**, so no DevAudit-Installer checkout is required. (The earlier bash installer, `scripts/sdlc-onboard.sh`, has been removed; the CLI is the only supported path.) `npx` is the canonical zero-install invocation and pulls the latest version on first run; for a permanent install run `npm install -g @metasession.co/devaudit-cli` once, then the short forms `devaudit install` / `devaudit update` / `devaudit join` work everywhere.
+Onboarding is driven by the **`@metasession.co/devaudit-cli`** package (binary `devaudit`, served by the DevAudit registry) — a cross-platform, native TypeScript tool with JSON output mode (`--json`) for CI. The package **ships the framework templates inside it**, so no DevAudit-Installer checkout is required. (The earlier bash installer, `scripts/sdlc-onboard.sh`, has been removed; the CLI is the only supported path.) `npx` is the canonical zero-install invocation and pulls the latest version on first run; for a permanent install run `npm install -g @metasession.co/devaudit-cli` once, then the short forms `devaudit install` / `devaudit update` / `devaudit join` work everywhere.
 
 This document describes the underlying flow.
+
+## Getting the CLI: sign in to the DevAudit registry
+
+From 2.0 the CLI and every `@metasession.co` package are served by the DevAudit registry (`https://devaudit.ai/api/npm/`), not by public npm. npm needs two lines in your user config, once per machine, and the registry checks on every download that your organisation has an active subscription (a trial counts).
+
+**With a CLI of 2.0 or later:** run `devaudit auth login` and paste your personal access token (issued at `https://devaudit.ai/settings/tokens`). It stores the token for the CLI and writes both npm lines. `devaudit auth logout` removes them.
+
+**The first time, with no CLI or one from 1.16.0 or earlier,** add the two lines yourself. Read the token from a hidden prompt so it does not land in your shell history:
+
+```bash
+npm config set --location=user @metasession.co:registry https://devaudit.ai/api/npm/
+read -rs DEVAUDIT_TOKEN && npm config set --location=user //devaudit.ai/api/npm/:_authToken "$DEVAUDIT_TOKEN"; unset DEVAUDIT_TOKEN
+npx @metasession.co/devaudit-cli@latest auth login   # stores the token for the CLI as well
+```
+
+**Which version is current:** `devaudit --version` is yours; `npm view @metasession.co/devaudit-cli version` (signed in) is the latest; `devaudit doctor` compares the two (`cli-version`). Upgrade a global install with `npm install -g @metasession.co/devaudit-cli@latest`, or use `npx @metasession.co/devaudit-cli@latest`, which always runs the latest.
+
+**Good to know:**
+
+- A lapsed subscription: the registry refuses the download (HTTP 402) with the portal's message, and `devaudit update` cannot start. Files already in your repository keep working, but CI fails its subscription check ([`ci-pipeline.md`](./ci-pipeline.md#subscription-check)).
+- Versions 1.16.0 and earlier stay on public npm. While the two lines are set npm asks the DevAudit registry for every `@metasession.co` package, so to run an old version name public npm for that one command: `npx --@metasession.co:registry=https://registry.npmjs.org/ @metasession.co/devaudit-cli@1.16.0 <command>`.
+- A self-hosted DevAudit server has no packages of its own: install from `devaudit.ai` as above.
 
 ## Prerequisites
 
@@ -22,7 +44,7 @@ On the operator's machine:
 - `git`, `gh` (GitHub CLI), `jq`, `curl`.
 - `gh` authenticated against the consumer's GitHub repo with admin scope (`gh auth login`).
 - Either `pre-commit` (for Python stacks) or `npx` (for Node stacks) available — the installer bootstraps the hook framework via these.
-- Node ≥ 22. The CLI itself does not need a global install — `npx @metasession.co/devaudit-cli@latest …` pulls it on first run. For repeat use, install globally: `npm install -g @metasession.co/devaudit-cli`.
+- Node ≥ 22. The CLI itself does not need a global install — `npx @metasession.co/devaudit-cli@latest …` pulls it on first run, once you are signed in to the registry ([above](#getting-the-cli-sign-in-to-the-devaudit-registry)). For repeat use, install globally: `npm install -g @metasession.co/devaudit-cli`.
 
 On the DevAudit side:
 
