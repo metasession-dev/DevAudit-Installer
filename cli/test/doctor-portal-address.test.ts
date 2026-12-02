@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { portalAddressCheck, DEFAULT_PORTAL_ADDRESS } from '../src/commands/doctor-portal-address.js';
 import { runFix, type FixDeps } from '../src/commands/doctor-fix.js';
 import { CHECK_EXPLANATIONS, gapsFromCheck } from '../src/lib/doctor-explain.js';
@@ -77,6 +78,10 @@ describe('devaudit.base_url as a configure key', () => {
 });
 
 describe('doctor --fix sets the address (tier A)', () => {
+  // `configure` reads the host adapters from the installer root; the generated cli/sdlc mirror is not in a fresh checkout.
+  beforeAll(() => {
+    process.env['DEVAUDIT_INSTALLER_ROOT'] = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  });
   const proposal: Proposal = {
     check: 'portal-address', subject: 'no-portal-address', detail: 'd',
     remediation: { id: 'set-config', tier: 'A', summary: 'Set devaudit.base_url', plan: ['p'], needsPortal: false, data: { key: 'devaudit.base_url', value: DEFAULT_PORTAL_ADDRESS } },
@@ -92,7 +97,8 @@ describe('doctor --fix sets the address (tier A)', () => {
   it('writes devaudit.base_url after a confirmation and keeps the rest of the devaudit block', async () => {
     const dir = await project({ project_slug: 'example-app', stack: 'node', host: 'railway', node_version: '20', devaudit: { project_slug: 'example-app' } });
     const r = await runFix([proposal], { repoRoot: dir, baseUrl: '', ask: ask(true) }, base0);
-    expect(r.outcomes[0]).toMatchObject({ status: 'applied' });
+    expect(r.outcomes[0]!.message).toBeTypeOf('string');
+    expect(r.outcomes[0], r.outcomes[0]!.message).toMatchObject({ status: 'applied' });
     const written = JSON.parse(await fs.readFile(join(dir, 'sdlc-config.json'), 'utf-8')) as { devaudit: Record<string, string> };
     expect(written.devaudit).toEqual({ project_slug: 'example-app', base_url: 'https://devaudit.ai' });
     await fs.rm(dir, { recursive: true, force: true });
