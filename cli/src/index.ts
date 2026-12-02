@@ -601,7 +601,7 @@ export async function main(argv: readonly string[]): Promise<void> {
   authCmd
     .command('logout')
     .description('Delete the cached token at ~/.config/devaudit/auth.json')
-    .action(runAuthLogout);
+    .action(() => runAuthLogout());
   authCmd
     .command('status')
     .description('Show current auth state and verify the cached token')
