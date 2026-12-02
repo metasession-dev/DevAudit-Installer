@@ -12,7 +12,7 @@ Fixes are batched into one validated release so consumers update once. Nothing i
 
 ## Prerequisites (checked once)
 
-- Each of the six packages has an npm **Trusted Publisher** (npmjs.org, package settings, Publishing access, GitHub Actions) pointing at this repository and `release.yml`. Publishing uses OIDC; no `NPM_TOKEN` exists or is needed. npm allows one Trusted Publisher per package, bound to one workflow file, which is why the `core` prerelease job (below) lives in `release.yml` too. `@metasession.co/devaudit-core` must exist on npm with its Trusted Publisher before its first prerelease or release (owner action O1 of DevAudit-Installer#1116); if npm only allows a Trusted Publisher on an existing package, the maintainer publishes the first `core` version by hand.
+- The release publishes to the DevAudit npm registry (`https://devaudit.ai/api/npm/`), never to public npm (DevAudit-Installer#1346). Two repository secrets are set: `DEVAUDIT_PUBLISH_TOKEN` (the bearer token of the DevAudit publish routes; it can write, not read) and `DEVAUDIT_RELEASE_READ_KEY` (a **viewer** API key of Metasession's own DevAudit project, created in DevAudit; the verify steps read the registry with it). `release.yml` runs `scripts/publish-to-portal.sh <package-dir>` per package (a tarball over 9 MB is refused; HTTP 409 means the version is already published and counts as done) and, after the packages, `scripts/publish-public-docs.sh` (the allowlist `docs/public-docs.txt`, served at `https://devaudit.ai/docs/<path>`). The `core` prerelease job below lives in `release.yml` too. There is no `NPM_TOKEN`, no OIDC and no `--provenance`: npm provenance needs public npm.
 - You can push tags.
 - The `INSTALLER_DISPATCH_TOKEN` repository secret is set (devaudit-installer#613). Without it the back-merge automation's pull request sits at `action_required` until each pending run is approved by hand.
 - `jq`, `gh` (authenticated), `node` >= 22, `python3` with PyYAML.
@@ -41,16 +41,16 @@ The DevAudit web application (`metasession-dev/devaudit`) builds on `@metasessio
 gh workflow run release.yml --ref develop -f mode=core-prerelease
 ```
 
-- It publishes `@metasession.co/devaudit-core@<cli version>-next.<7-character commit sha>` on the npm **`next`** tag. It refuses to run from any branch except `develop`.
+- It publishes `@metasession.co/devaudit-core@<cli version>-next.<7-character commit sha>` to the DevAudit registry; the registry gives a prerelease the **`next`** tag. It refuses to run from any branch except `develop`.
 - It publishes nothing else: no other package, no `latest` tag, no git tag, no GitHub release, nothing on `main`. It is not a release.
 - The web application pins that exact version and moves to the final version when the installer releases.
-- It needs owner action O1 first (the package exists on npm, with its Trusted Publisher pointing at this repository and `release.yml`).
+- It needs the two secrets above.
 - A tag push, or a manual run with the default `mode=release` and a `version`, behaves as before.
 
 ## Phase 1: Prepare
 
 1. **Branch** `chore/<issue#>-release-<version>` from `develop`.
-2. **Check the registry.** If the version in `cli/package.json` is already on npm, a bump is required. Suggest the next patch and ask the maintainer to confirm the target version; never choose a minor or major bump unilaterally.
+2. **Check the registry.** If the version in `cli/package.json` is already on the DevAudit registry (you are signed in: `devaudit auth login`), a bump is required. Suggest the next patch and ask the maintainer to confirm the target version; never choose a minor or major bump unilaterally.
    ```bash
    CURRENT=$(jq -r .version cli/package.json)
    npm view @metasession.co/devaudit-cli version 2>/dev/null || echo NOT_PUBLISHED
@@ -138,9 +138,9 @@ scripts/release-validation.sh all
    gh release view "v$VERSION"
    ```
    Then a clean install of the published CLI into a temporary directory, deleted afterwards: `npx @metasession.co/devaudit-cli@$VERSION --version` and `--help`.
-6. **On a verify timeout** (`Verify ... is publicly installable` failed): npm can show a version's metadata minutes before its tarball URL answers, and `release.yml` waits up to 10 minutes per package. Check the tarball URL (`npm view <pkg>@<version> dist.tarball`), then **re-run the failed job** (`gh run rerun <run-id> --failed`). The workflow is resumable: each publish step checks `npm view` and skips a package that is already published, so the re-run finishes the release without republishing. **Never bump the version** to get past a verify timeout.
+6. **On a verify timeout** (`Verify ... is installable from the DevAudit registry` failed): the registry can show a version's metadata minutes before its tarball URL answers, and `release.yml` waits up to 10 minutes per package. Check the tarball URL (`npm view <pkg>@<version> dist.tarball`), then **re-run the failed job** (`gh run rerun <run-id> --failed`). The workflow is resumable: the publish route answers 409 for a version that exists and `publish-to-portal.sh` counts that as done, so the re-run finishes the release without republishing. **Never bump the version** to get past a verify timeout.
 
-Common failures: a 403 or 404 on `npm publish` means the package's Trusted Publisher is missing or does not match this repository and workflow file exactly, or the runner's npm is older than 11.5.1; a 409 means the version already exists (npm versions are immutable: fix forward with a new patch version); a `tsup` or `bundle-templates` failure is a build problem the pull request's CI should have caught.
+Common failures: a 401 from `publish-to-portal.sh` means `DEVAUDIT_PUBLISH_TOKEN` is wrong, and a 503 that the DevAudit server has no publish token configured; a 413 means a tarball over 9 MB; a 400 means the manifest disagrees with the name or version; a 409 is not a failure (the version already exists: registry versions are immutable, fix forward with a new patch version); a verify step that cannot read the registry means `DEVAUDIT_RELEASE_READ_KEY` is missing or revoked; a `tsup` or `bundle-templates` failure is a build problem the pull request's CI should have caught.
 
 - **Not onboarded:** as above.
 - **Onboarded:** tagging and `release.yml` are unchanged. The post-publish checks (step 5) become the npm-package host adapter's production smoke (planned in [`devaudit-on-devaudit-onboarding.md`](./devaudit-on-devaudit-onboarding.md) Phase 2): **one** implementation, shared by both states, not a second copy. Until that adapter exists, run step 5 as written.
@@ -149,7 +149,7 @@ Common failures: a 403 or 404 on `npm publish` means the package's Trusted Publi
 
 1. **Close the tracking issues by hand.** `Closes #N` does not fire on a merge into `develop`.
 2. **Workflow fixes that live on `main` only** take effect after the release (for example the auto-merge verifier, #1065): confirm auto-merge works on the next pull request.
-3. **Tell consumers:** they update with `npx @metasession.co/devaudit-cli update`. Note which consumers will see `.devaudit-new` conflicts (from the validation run's WARNs) in the release notes.
+3. **Tell consumers:** they sign in (`devaudit auth login`) and update with `npx @metasession.co/devaudit-cli update`. Note which consumers will see `.devaudit-new` conflicts (from the validation run's WARNs) in the release notes.
 
 - **Not onboarded:** open the back-merge **by hand**; no pull request is opened automatically after a normal `develop` to `main` release (the Hotfix Back-Merge workflow runs and opens nothing). From `main` into `develop`:
   ```bash

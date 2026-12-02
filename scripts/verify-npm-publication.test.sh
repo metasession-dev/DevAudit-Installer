@@ -29,6 +29,7 @@ chmod +x "$WORK_DIR/bin/npm"
 
 cat > "$WORK_DIR/bin/curl" <<'EOF'
 #!/usr/bin/env bash
+[ -n "${CURL_ARGS_LOG:-}" ] && printf '%s\n' "$*" >> "$CURL_ARGS_LOG"
 exit "${CURL_FAKE_EXIT_CODE:-0}"
 EOF
 chmod +x "$WORK_DIR/bin/curl"
@@ -47,6 +48,24 @@ NPM_FAKE_SUCCEED_AFTER=9 NPM_PUBLICATION_VERIFY_ATTEMPTS=2 \
 status=$?
 set -e
 test "$status" -eq 1
-grep -q 'Public npm verification timed out: @scope/example@0.3.26' "$WORK_DIR/timeout.out"
+grep -q 'Registry verification timed out: @scope/example@0.3.26' "$WORK_DIR/timeout.out"
+
+# DevAudit-Installer#1346: the registry needs credentials; the read key goes to the registry's own host only.
+printf '0' > "$WORK_DIR/counter"
+: > "$WORK_DIR/curl-args"
+CURL_ARGS_LOG="$WORK_DIR/curl-args" NPM_PUBLICATION_READ_KEY=read-key-xyz NPM_PUBLICATION_REGISTRY='https://registry.example.test/api/npm/' \
+  "$ROOT/scripts/verify-npm-publication.sh" '@scope/example' '0.3.26' >/dev/null
+grep -q 'Authorization: Bearer read-key-xyz' "$WORK_DIR/curl-args"
+
+printf '0' > "$WORK_DIR/counter"
+: > "$WORK_DIR/curl-args"
+CURL_ARGS_LOG="$WORK_DIR/curl-args" NPM_PUBLICATION_READ_KEY=read-key-xyz NPM_PUBLICATION_REGISTRY='https://other-host.example.test/api/npm/' \
+  "$ROOT/scripts/verify-npm-publication.sh" '@scope/example' '0.3.26' >/dev/null
+! grep -q 'read-key-xyz' "$WORK_DIR/curl-args"
+
+printf '0' > "$WORK_DIR/counter"
+: > "$WORK_DIR/curl-args"
+CURL_ARGS_LOG="$WORK_DIR/curl-args" "$ROOT/scripts/verify-npm-publication.sh" '@scope/example' '0.3.26' >/dev/null
+! grep -q 'Authorization' "$WORK_DIR/curl-args"
 
 echo 'verify-npm-publication tests passed'

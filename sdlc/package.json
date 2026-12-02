@@ -20,6 +20,6 @@
   },
   "license": "SEE LICENSE IN LICENSE",
   "publishConfig": {
-    "access": "public"
+    "registry": "https://devaudit.ai/api/npm/"
   }
 }
