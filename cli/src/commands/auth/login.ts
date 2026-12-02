@@ -2,6 +2,7 @@ import * as clack from '@clack/prompts';
 import { writeAuth } from '../../lib/auth.js';
 import { DevAuditClient, DevAuditApiError } from '../../lib/devaudit-api.js';
 import { logger } from '../../lib/logger.js';
+import { NPM_SCOPE, npmRegistryKeys, npmRegistryManualCommands, setNpmRegistry, type NpmRunner } from '../../lib/npm-registry.js';
 
 interface LoginOptions {
   readonly token?: string;
@@ -10,7 +11,7 @@ interface LoginOptions {
 
 const DEFAULT_BASE_URL = 'https://devaudit.ai';
 
-export async function runAuthLogin(options: LoginOptions): Promise<void> {
+export async function runAuthLogin(options: LoginOptions, deps: { readonly npm?: NpmRunner } = {}): Promise<void> {
   const log = logger();
   const baseUrl = options.baseUrl ?? DEFAULT_BASE_URL;
   let token = options.token ?? process.env['DEVAUDIT_USER_TOKEN'];
@@ -44,4 +45,11 @@ export async function runAuthLogin(options: LoginOptions): Promise<void> {
   }
   await writeAuth(token, baseUrl);
   log.success('Logged in. Token cached at ~/.config/devaudit/auth.json (mode 0600).');
+  // DevAudit-Installer#1346: the packages come from the portal's npm registry, so npm needs to know where and with what.
+  if (await setNpmRegistry(baseUrl, token, deps.npm)) {
+    log.success(`npm now reads ${NPM_SCOPE} packages from ${npmRegistryKeys(baseUrl).registryUrl} (your user npm config).`);
+  } else {
+    log.warn('Could not update your npm config (is npm installed?). Run these two commands yourself:');
+    for (const command of npmRegistryManualCommands(baseUrl)) log.warn(`  ${command}`);
+  }
 }

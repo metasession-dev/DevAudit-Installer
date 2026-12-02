@@ -29,7 +29,7 @@ Start at the portal for the big picture:
 
 ## The CLI: `install`, `update`, `join`
 
-> Sign in first (`devaudit auth login`, or the commands on https://devaudit.ai/onboarding) so npm can reach the DevAudit registry.
+> Sign in first (`devaudit auth login`, or the commands on https://devaudit.ai/onboarding) so npm can reach the DevAudit registry. `auth login` stores your token and writes two entries to your user npm config (`@metasession.co:registry` and the registry's `_authToken`); `auth logout` removes both. If `npm` is missing or fails, the login still succeeds and prints the two `npm config set` commands to run by hand.
 
 `npx` is the canonical invocation — zero install, always-latest. Requires Node ≥ 22. Prefer a permanent install? `npm install -g @metasession.co/devaudit-cli` once, then the short forms `devaudit install` / `devaudit update` / `devaudit join` work everywhere.
 

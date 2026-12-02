@@ -304,6 +304,37 @@ export const CHECK_EXPLANATIONS: Readonly<Record<string, GapExplanation>> = {
     why: 'Several repositories can share one self-hosted runner host, and the host\'s job-started hook takes a host-wide lock, so a job of one repository can wait there for the jobs of the others. The wait shows as time in "Set up runner" before the first real step, not as queue time, and adding runners for this repository does not shorten it.',
     guidance: 'The lock is a runner-host change tracked outside DevAudit (docs/self-hosted-runner-ci.md, "Job isolation"). Meanwhile the `ci-cycle-time` skill can list which light jobs (status fallback, evidence upload, release registration) could run on a GitHub-hosted runner so they stop competing for it.',
   },
+  // DevAudit-Installer#1346
+  subscription: {
+    title: 'The DevAudit subscription is not active, or could not be checked',
+    why: 'DevAudit is subscription-only: while the organisation has no active paid plan (a trial counts), CI fails its subscription check and the portal refuses uploads, releases and new projects. The portal alone decides; this check reports what it says.',
+    guidance: 'Resubscribe at https://devaudit.ai/orgs (an organisation owner can), or sign in again with `devaudit auth login` if the token was rejected.',
+  },
+  'subscription:not-entitled': {
+    title: 'The organisation has no active DevAudit subscription',
+    why: 'The portal reports the organisation as not entitled (lapsed, cancelled or on the Free plan), so CI fails its subscription check and the portal refuses writes. Evidence already uploaded stays readable and exportable.',
+    guidance: 'An organisation owner resubscribes at https://devaudit.ai/orgs; run `devaudit doctor` again afterwards.',
+  },
+  'subscription:token-invalid': {
+    title: 'Your DevAudit token was rejected',
+    why: 'The subscription check needs your signed-in token, and the portal answered 401: it is invalid, expired or revoked.',
+    guidance: 'Run `devaudit auth login` and paste a new personal access token.',
+  },
+  'subscription:portal-unsupported': {
+    title: 'This portal does not support subscriptions yet',
+    why: 'The portal answered 404 for the entitlement endpoint the CLI and CI call, so it is older than this CLI expects.',
+    guidance: 'Update the portal, or contact DevAudit support.',
+  },
+  'subscription:refused': {
+    title: 'The portal refused the subscription check',
+    why: 'The portal answered with an error other than a bad token, usually because your account is not a member of the project\'s organisation.',
+    guidance: 'Check that your account belongs to the project\'s organisation, then run `devaudit doctor` again.',
+  },
+  'subscription:unreachable': {
+    title: 'The portal did not answer the subscription check',
+    why: 'The portal was unreachable or answered with a server error, so the subscription was not checked. An outage on the portal side never fails CI.',
+    guidance: 'Run `devaudit doctor` again later.',
+  },
   // DevAudit-Installer#1265
   'cli-version': {
     title: 'The devaudit CLI or this project\'s last sync is behind the latest published version',

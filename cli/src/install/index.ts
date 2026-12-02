@@ -19,6 +19,7 @@ import { collectPlan } from './prompts.js';
 import { clackAsker, parseTestOptions, type TestOptions } from './test-config.js';
 import { describeProjectPreset, parsePresetFlag } from './guided.js';
 import { InstallRefusal } from './refusal.js';
+import { checkSubscription } from './entitlement.js';
 import { configuredProjectSlug, isPortalReportRef, readScanHints } from './scan-hints.js';
 import type { FetchLike } from '../lib/onboarding-portal.js';
 import { applyOnboardingPortal } from './onboarding-apply.js';
@@ -197,8 +198,12 @@ export async function runInstall(options: RunInstallOptions): Promise<InstallRep
   if (detection.notice) log.info(detection.notice);
   const ctx: InstallContext = { ...tentativeCtx, installMode: detection.mode };
 
-  steps.push(await record(log, writeSdlcConfig(ctx, plan)));
+  // DevAudit-Installer#1346 D4: nothing below writes to the repository until the organisation is known to hold a
+  // subscription. An existing project is asked about first; a new one is created first (the portal refuses there),
+  // and only then is sdlc-config.json written.
+  steps.push(await record(log, checkSubscription(ctx, plan)));
   steps.push(await record(log, findOrCreateProject(ctx, plan)));
+  steps.push(await record(log, writeSdlcConfig(ctx, plan)));
   steps.push(await record(log, issueApiKey(ctx, plan)));
   steps.push(await record(log, issueViewerApiKey(ctx, plan)));
   steps.push(await record(log, applyOnboardingPortal(ctx, plan, { ask: clackAsker })));
