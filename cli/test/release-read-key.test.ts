@@ -256,7 +256,9 @@ describe('devaudit doctor --fix, through the real command, in the installer repo
     return { dir, env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env['PATH'] ?? ''}`, CI: '' } };
   }
 
-  it('reports the missing read key and plans the tier B fix in a dry run, changing nothing', async () => {
+  // The stub gh is a POSIX shell script on a ':'-separated PATH, so these two run on Linux and macOS; the check's own logic is
+  // covered on every platform above with a fake gh runner.
+  it.skipIf(process.platform === 'win32')('reports the missing read key and plans the tier B fix in a dry run, changing nothing', async () => {
     const { dir, env } = await installer();
     const r = await execa('node', [BIN, 'doctor', '--json', '--fix', '--dry-run'], { cwd: dir, env, reject: false });
     const json = JSON.parse(r.stdout) as { onboarding: Array<{ name: string; ok: boolean }>; fix?: { outcomes: Array<{ id: string; tier: string; status: string }> } };
@@ -264,7 +266,7 @@ describe('devaudit doctor --fix, through the real command, in the installer repo
     expect(json.fix?.outcomes).toEqual([expect.objectContaining({ id: 'issue-release-read-key', tier: 'B', status: 'planned' })]);
   }, 60_000);
 
-  it('does not apply it without an interactive terminal, even with --yes', async () => {
+  it.skipIf(process.platform === 'win32')('does not apply it without an interactive terminal, even with --yes', async () => {
     const { dir, env } = await installer();
     const r = await execa('node', [BIN, 'doctor', '--json', '--fix', '--yes'], { cwd: dir, env, reject: false });
     const json = JSON.parse(r.stdout) as { fix?: { outcomes: Array<{ id: string; status: string }> } };
