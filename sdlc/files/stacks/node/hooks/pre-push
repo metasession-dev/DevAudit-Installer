@@ -24,15 +24,24 @@ if [ -f scripts/sdlc-guard.sh ]; then
 fi
 
 # ── 1. TypeScript check ──────────────────────────────────────────────
-echo "Pre-push: running TypeScript check..."
-npx tsc --noEmit
-if [ $? -ne 0 ]; then
-  echo ""
-  echo "ERROR: TypeScript check failed. Fix type errors before pushing."
-  echo "Run 'npx tsc --noEmit' to see all errors."
-  exit 1
-fi
-echo "Pre-push: TypeScript check passed."
+# devaudit-installer#1370 — a project with no tsconfig.json has nothing for `tsc` to check (it only prints its
+# help and exits 1), which refused every push of a new project. Skip with one line saying why. A project whose
+# tests need Node types under TypeScript 6+ sets "types": ["node"] in its tsconfig.json.
+run_typecheck() {
+  if [ ! -f tsconfig.json ]; then
+    echo "Pre-push: no tsconfig.json, skipping the TypeScript check (add one to turn it on)."
+    return 0
+  fi
+  echo "Pre-push: running TypeScript check..."
+  if ! npx tsc --noEmit; then
+    echo ""
+    echo "ERROR: TypeScript check failed. Fix type errors before pushing."
+    echo "Run 'npx tsc --noEmit' to see all errors."
+    return 1
+  fi
+  echo "Pre-push: TypeScript check passed."
+}
+run_typecheck || exit 1
 
 # Capture stdin once — all subsequent checks iterate over the captured refs.
 # Previous code had two `while read` loops; the second consumed nothing
