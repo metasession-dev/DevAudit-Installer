@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   backmerge-hotfix:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'self-hosted' }}
     steps:
       # devaudit-installer#613 — PRs opened with the default GITHUB_TOKEN
       # (actor github-actions[bot]) get their own pull_request-triggered

@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   enforce-gitflow:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'self-hosted' }}
     steps:
       - uses: actions/checkout@v6
         with:

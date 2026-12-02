@@ -508,9 +508,14 @@ npm run typecheck                # = tsc --noEmit
 ```
 
 **CI — `.github/workflows/cli.yml`** (triggers on push to `main` and on PRs touching
-`cli/**`, `plugin-sdk/**`, or the workflow). Matrix: **`{ubuntu-latest, macos-latest,
-windows-latest} × node 22`**, `fail-fast: false`, `shell: bash`, `working-directory:
-cli`. Steps, in order:
+`cli/**`, `plugin-sdk/**`, or the workflow, and on manual dispatch). Matrix: **`{linux,
+macos-latest, windows-latest} × node 22`**, `fail-fast: false`, `shell: bash`,
+`working-directory: cli`. `linux` runs on `vars.CI_RUNNER_LABEL || 'self-hosted'` and is the
+job `Test (linux / node 22)`; the macOS and Windows legs are GitHub-hosted and are in the
+matrix only for a pull request into `main`, a push to `main` and a manual dispatch (#1346
+WP5), and must be green on the release pull request before tagging. A separate `Semgrep`
+job (`semgrep scan --config p/typescript --error` over `cli/src core/src plugin-sdk/src
+plugins`) replaces CodeQL. Steps of the test job, in order:
 
 1. `actions/checkout@v4`; `actions/setup-node@v4` (node 22, npm cache keyed on `cli/package-lock.json`).
 2. Build **`plugin-sdk`** first (`npm install --legacy-peer-deps && npm run build`) — the
