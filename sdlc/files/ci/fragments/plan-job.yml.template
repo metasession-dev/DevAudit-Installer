@@ -34,6 +34,14 @@
           fetch-depth: 0
           # See the quality-gates job's checkout step for why (devaudit-installer#676/#815).
           clean: {{CHECKOUT_CLEAN}}
+      # DevAudit-Installer#1346 D2: DevAudit is subscription-only. This is the one subscription check; because `plan`
+      # failing fails `Quality Gates`, nothing else in ci.yml changes. A portal outage passes with a warning.
+      - name: Check DevAudit subscription
+        env:
+          DEVAUDIT_API_KEY: ${{ secrets.{{API_KEY_SECRET}} }}
+          DEVAUDIT_BASE_URL_SECRET: ${{ secrets.DEVAUDIT_BASE_URL }}
+          API_KEY_SECRET_NAME: {{API_KEY_SECRET}}
+        run: bash scripts/check-entitlement.sh
       - name: Decide what this run does
         id: plan
         env:

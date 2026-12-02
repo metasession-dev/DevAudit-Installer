@@ -270,6 +270,22 @@ export async function probeBaseUrlDrift(baseUrl: string): Promise<string | null>
   }
 }
 
+/**
+ * DevAudit-Installer#1346 — a 402 means the organisation has no active subscription. The portal's body carries both
+ * `error` and `message`; the message is the one written for a person, so it is the error text. Any other status, or a
+ * body that is not JSON, keeps the raw text.
+ */
+export function failureText(status: number, bodyText: string): string {
+  if (status !== 402) return bodyText;
+  try {
+    const parsed = JSON.parse(bodyText) as { message?: unknown; error?: unknown };
+    const text = parsed.message ?? parsed.error;
+    return typeof text === 'string' && text !== '' ? text : bodyText;
+  } catch {
+    return bodyText;
+  }
+}
+
 async function uploadOne(
   file: string,
   source: UploadSource,
@@ -316,7 +332,7 @@ async function uploadOne(
       continue;
     }
     const errText = await res.text().catch(() => '(no body)');
-    return { file, ok: false, status: res.status, error: errText };
+    return { file, ok: false, status: res.status, error: failureText(res.status, errText) };
   }
   return { file, ok: false, status: 0, error: 'max retries exhausted' };
 }
@@ -458,7 +474,7 @@ async function uploadPresigned(
     }
     // Non-retriable error (4xx other than 429)
     const errText = await res.text().catch(() => '(no body)');
-    return { file, ok: false, status: res.status, error: `presigned step 1: ${errText}` };
+    return { file, ok: false, status: res.status, error: `presigned step 1: ${failureText(res.status, errText)}` };
   }
   if (!uploadUrl || !evidenceId) {
     return { file, ok: false, status: 0, error: 'presigned step 1: no URL after retries' };
