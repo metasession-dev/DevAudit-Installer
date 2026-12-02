@@ -20,6 +20,10 @@ All notable changes to `@metasession.co/devaudit-cli` are documented here. The C
 
 - **CI fails without an active subscription** (#1346 WP2, `docs/ci-pipeline.md`, "Subscription check"). The `plan` job of `ci.yml` has a step `Check DevAudit subscription` (`scripts/check-entitlement.sh`) that asks `GET /api/entitlement` with the project's API key; a missing key, a missing base URL, a rejected key or a not-entitled answer fails `Quality Gates`. A portal outage and a self-hosted portal (a host other than devaudit.ai) pass with a warning. The release approval check no longer passes in "bootstrap mode": an unset API key secret or an unknown project fails with instructions. The API key secret is mandatory. A 402 from an evidence upload prints the portal's message.
 
+### Doctor
+
+- **`devaudit doctor` checks the installer's release secrets, and `doctor --fix` creates the read key** (#1357). Inside the DevAudit installer repository only, a new `release-secrets` check reports `DEVAUDIT_RELEASE_READ_KEY` and `DEVAUDIT_PUBLISH_TOKEN` when they are not repository secrets. `doctor --fix` (a maintainer, at a terminal, with their own token) issues the read-only key on the repository's DevAudit project and stores it with `gh secret set`; the value is never printed. Nothing changes for any other repository.
+
 ### Distribution
 
 - **Packages are published to the DevAudit portal, not to public npm** (#1346 WP4). The six `@metasession.co` packages and the public documents (`docs/public-docs.txt`) are published with `scripts/publish-to-portal.sh` and `scripts/publish-public-docs.sh`; each package's `publishConfig.registry` is `https://devaudit.ai/api/npm/`. Install and update with `npx @metasession.co/devaudit-cli` after `devaudit auth login`, which points npm at the registry. The delivery workflow does the same for the CLI it installs, with the delivery agent's portal key. npm provenance is no longer produced (it needs public npm). Versions up to 1.16.0 stay on public npm.

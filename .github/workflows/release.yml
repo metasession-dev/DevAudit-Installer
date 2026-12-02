@@ -59,7 +59,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${DEVAUDIT_RELEASE_READ_KEY:-}" ]; then
-            echo "::error::The DEVAUDIT_RELEASE_READ_KEY secret is not set: create a viewer API key on Metasession's own DevAudit project and save it as that secret."
+            echo "::error::The DEVAUDIT_RELEASE_READ_KEY secret is not set. A maintainer runs 'devaudit doctor --fix' in this repository (after 'devaudit auth login'): it issues a read-only key on this repository's DevAudit project and stores it as that secret."
             exit 1
           fi
           npm config set --location=user @metasession.co:registry https://devaudit.ai/api/npm/
