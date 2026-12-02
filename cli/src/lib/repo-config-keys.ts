@@ -327,6 +327,14 @@ export const CONFIG_KEYS: readonly ConfigKeySpec[] = [
     affects: [],
   },
   {
+    key: 'devaudit.base_url',
+    type: 'string',
+    description:
+      'The DevAudit server this project talks to (an https address, for example https://devaudit.ai). Read by the generated workflows at run time, including the CI subscription check of the plan job (DevAudit-Installer#1346): without it, or a DEVAUDIT_BASE_URL secret or variable, Quality Gates fails with "No DevAudit base URL". `devaudit install` writes it.',
+    validate: httpsUrl,
+    affects: [],
+  },
+  {
     key: 'ai_use_note',
     type: 'string',
     description:

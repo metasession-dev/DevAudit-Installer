@@ -551,6 +551,7 @@ export const QUESTIONS: readonly Question[] = [
 /** Keys in `sdlc-config.json` that no question writes, each with the reason. Every other key is written by a question. */
 export const NOT_ASKED: Readonly<Record<string, string>> = {
   onboarding_preset: 'written by choosing a preset (or custom), not by a question',
+  'devaudit.base_url': 'the DevAudit server address; `install` writes it from the server it signed in to, and `doctor --fix` or `configure set` sets it when a project has none (DevAudit-Installer#1365)',
   deploy_command: 'custom host only; set by `configure set` when host custom asks for it (`doctor` names what is missing)',
   deploy_secrets: 'custom host only; set by `configure set` (`doctor` names what is missing)',
   deployed_sha_url: 'custom host only; set by `configure set`',

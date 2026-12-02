@@ -304,6 +304,17 @@ export const CHECK_EXPLANATIONS: Readonly<Record<string, GapExplanation>> = {
     why: 'Several repositories can share one self-hosted runner host, and the host\'s job-started hook takes a host-wide lock, so a job of one repository can wait there for the jobs of the others. The wait shows as time in "Set up runner" before the first real step, not as queue time, and adding runners for this repository does not shorten it.',
     guidance: 'The lock is a runner-host change tracked outside DevAudit (docs/self-hosted-runner-ci.md, "Job isolation"). Meanwhile the `ci-cycle-time` skill can list which light jobs (status fallback, evidence upload, release registration) could run on a GitHub-hosted runner so they stop competing for it.',
   },
+  // DevAudit-Installer#1365
+  'portal-address': {
+    title: 'No DevAudit server address is configured',
+    why: 'From 2.0 the CI subscription check asks your DevAudit server whether the organisation has an active subscription. It finds the server in devaudit.base_url in sdlc-config.json, or the DEVAUDIT_BASE_URL secret, or the older repository variable of that name. With none of them, Quality Gates fails with "No DevAudit base URL".',
+    guidance: 'Run `devaudit doctor --fix` (it asks first), or `devaudit configure set devaudit.base_url https://devaudit.ai`; use your own server\'s address if you run one.',
+  },
+  'portal-address:no-portal-address': {
+    title: 'devaudit.base_url is not set and no DEVAUDIT_BASE_URL secret or variable exists',
+    why: 'The CI subscription check of the plan job has no address to ask, so it fails the run before any gate starts.',
+    guidance: 'Set it with `devaudit configure set devaudit.base_url https://devaudit.ai` (or `doctor --fix`), no `devaudit update` is needed because the workflows read it at run time.',
+  },
   // DevAudit-Installer#1357
   'release-secrets': {
     title: 'The release publish token is missing',

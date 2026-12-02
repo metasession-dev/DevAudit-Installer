@@ -23,6 +23,7 @@ Planned as **2.0.0**: DevAudit becomes subscription-only and its packages move f
 
 ### Changed
 
+- **`devaudit doctor` warns of a missing DevAudit server address** (#1365): the new `portal-address` check reports a project whose CI subscription check would fail `Quality Gates` with "No DevAudit base URL" (no `devaudit.base_url` in `sdlc-config.json`, and no `DEVAUDIT_BASE_URL` secret or variable), and `doctor --fix` sets `devaudit.base_url` after a confirmation. `devaudit.base_url` is now a key `devaudit configure set` validates (an https address).
 - **`devaudit doctor`'s `cli-version` reads the DevAudit registry** (#1361): public npm stops at 1.16.0, so from 2.0.0 the latest version comes from `<base url>/api/npm/` with your signed-in token (`devaudit auth login`); without a token the check is skipped and says so.
 - **The CI subscription check honours the repository variable `DEVAUDIT_BASE_URL`** (#1361), after `devaudit.base_url` and the secret, so a project that only has the older variable keeps passing `Quality Gates`.
 - **Release provenance no longer holds the runner** (#1335 D16): it checks once instead of waiting up to five minutes, which on a single self-hosted runner blocked the integration run it was waiting for. When an integration push or manual run passes, `scripts/ci-rerun-release-checks.sh` re-runs the failed checks of an open release pull request on that commit. The required-check job gains `actions: write` and `pull-requests: read` for this.
