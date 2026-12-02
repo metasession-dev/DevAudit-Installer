@@ -1,5 +1,8 @@
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { promises as fs } from 'node:fs';
+import { execa } from 'execa';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { releaseSecretsCheck, isInstallerRepo } from '../src/commands/doctor-release-secrets.js';
@@ -230,4 +233,53 @@ describe('doctor --fix issue-release-read-key (tier B)', () => {
     expect(r.outcomes[0]!.status).toBe('planned');
     expect(called).toBe(false);
   });
+});
+
+describe('devaudit doctor --fix, through the real command, in the installer repository (no sdlc-config.json)', () => {
+  const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'devaudit.js');
+  const dirs: string[] = [];
+  afterEach(async () => {
+    await Promise.all(dirs.splice(0).map((d) => fs.rm(d, { recursive: true, force: true })));
+  });
+
+  /** An installer-shaped repository and a `gh` that lists only the publish token as a secret. */
+  async function installer(): Promise<{ dir: string; env: NodeJS.ProcessEnv }> {
+    const dir = await fs.mkdtemp(join(tmpdir(), 'cli-release-secrets-cmd-'));
+    dirs.push(dir);
+    await fs.mkdir(join(dir, 'scripts'), { recursive: true });
+    await fs.mkdir(join(dir, '.github', 'workflows'), { recursive: true });
+    await fs.mkdir(join(dir, 'bin'), { recursive: true });
+    await fs.writeFile(join(dir, 'scripts', 'publish-to-portal.sh'), '#!/usr/bin/env bash\n');
+    await fs.writeFile(join(dir, '.github', 'workflows', 'release.yml'), `K: \${{ secrets.${RELEASE_READ_KEY_SECRET} }}\n`);
+    await fs.writeFile(join(dir, 'bin', 'gh'), '#!/bin/sh\nif [ "$1" = secret ] && [ "$2" = list ]; then echo \'[{"name":"DEVAUDIT_PUBLISH_TOKEN"}]\'; exit 0; fi\nexit 1\n', { mode: 0o755 });
+    await execa('git', ['init', '-q'], { cwd: dir });
+    return { dir, env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env['PATH'] ?? ''}`, CI: '' } };
+  }
+
+  // The stub gh is a POSIX shell script on a ':'-separated PATH, so these two run on Linux and macOS; the check's own logic is
+  // covered on every platform above with a fake gh runner.
+  it.skipIf(process.platform === 'win32')('reports the missing read key and plans the tier B fix in a dry run, changing nothing', async () => {
+    const { dir, env } = await installer();
+    const r = await execa('node', [BIN, 'doctor', '--json', '--fix', '--dry-run'], { cwd: dir, env, reject: false });
+    const json = JSON.parse(r.stdout) as { onboarding: Array<{ name: string; ok: boolean }>; fix?: { outcomes: Array<{ id: string; tier: string; status: string }> } };
+    expect(json.onboarding.find((c) => c.name === 'release-secrets')).toMatchObject({ ok: false });
+    expect(json.fix?.outcomes).toEqual([expect.objectContaining({ id: 'issue-release-read-key', tier: 'B', status: 'planned' })]);
+  }, 60_000);
+
+  it.skipIf(process.platform === 'win32')('does not apply it without an interactive terminal, even with --yes', async () => {
+    const { dir, env } = await installer();
+    const r = await execa('node', [BIN, 'doctor', '--json', '--fix', '--yes'], { cwd: dir, env, reject: false });
+    const json = JSON.parse(r.stdout) as { fix?: { outcomes: Array<{ id: string; status: string }> } };
+    expect(json.fix?.outcomes).toEqual([expect.objectContaining({ id: 'issue-release-read-key', status: 'unapplied' })]);
+  }, 60_000);
+
+  it('applies nothing outside the installer repository', async () => {
+    const dir = await fs.mkdtemp(join(tmpdir(), 'cli-release-secrets-none-'));
+    dirs.push(dir);
+    await execa('git', ['init', '-q'], { cwd: dir });
+    const r = await execa('node', [BIN, 'doctor', '--json', '--fix', '--dry-run'], { cwd: dir, reject: false });
+    const json = JSON.parse(r.stdout) as { onboarding: Array<{ name: string }>; fix?: { outcomes: unknown[] } };
+    expect(json.onboarding.some((c) => c.name === 'release-secrets')).toBe(false);
+    expect(json.fix?.outcomes).toEqual([]);
+  }, 60_000);
 });
