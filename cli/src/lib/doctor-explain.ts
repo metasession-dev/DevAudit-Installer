@@ -304,6 +304,22 @@ export const CHECK_EXPLANATIONS: Readonly<Record<string, GapExplanation>> = {
     why: 'Several repositories can share one self-hosted runner host, and the host\'s job-started hook takes a host-wide lock, so a job of one repository can wait there for the jobs of the others. The wait shows as time in "Set up runner" before the first real step, not as queue time, and adding runners for this repository does not shorten it.',
     guidance: 'The lock is a runner-host change tracked outside DevAudit (docs/self-hosted-runner-ci.md, "Job isolation"). Meanwhile the `ci-cycle-time` skill can list which light jobs (status fallback, evidence upload, release registration) could run on a GitHub-hosted runner so they stop competing for it.',
   },
+  // DevAudit-Installer#1357
+  'release-secrets': {
+    title: 'A secret the release workflow needs is missing',
+    why: 'The installer\'s release workflow publishes to the DevAudit registry with DEVAUDIT_PUBLISH_TOKEN and reads the registry back with DEVAUDIT_RELEASE_READ_KEY to verify what it published. Without them a release stops at its first step.',
+    guidance: 'Run `devaudit doctor --fix` at a terminal: it issues the read key and stores it. DEVAUDIT_PUBLISH_TOKEN comes from the portal operator.',
+  },
+  'release-secrets:read-key-missing': {
+    title: 'The release read key is not set',
+    why: 'DEVAUDIT_RELEASE_READ_KEY is a read-only (viewer) key of this repository\'s DevAudit project that the release workflow reads the registry with. A repository secret cannot be read back, so `doctor` only sees whether it exists.',
+    guidance: 'Run `devaudit doctor --fix` at a terminal with your own personal access token (`devaudit auth login`): it issues the key and stores it with `gh secret set`; the value is never printed.',
+  },
+  'release-secrets:publish-token-missing': {
+    title: 'The release publish token is not set',
+    why: 'DEVAUDIT_PUBLISH_TOKEN is the bearer token of the portal\'s publish routes. Its value is the portal\'s PACKAGE_PUBLISH_TOKEN, which only the portal operator holds, so it cannot be issued from here.',
+    guidance: 'Ask the portal operator for the value and run `gh secret set DEVAUDIT_PUBLISH_TOKEN` (you are prompted for it).',
+  },
   // DevAudit-Installer#1346
   subscription: {
     title: 'The DevAudit subscription is not active, or could not be checked',

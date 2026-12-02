@@ -33,6 +33,7 @@ import { pullRequestGatesCheck } from './doctor-gates.js';
 import { ciPipelineCheck } from './doctor-ci-pipeline.js';
 import { ciCycleCheck, type CiCycleDeps } from './doctor-ci-cycle.js';
 import { subscriptionCheck, type SubscriptionDeps } from './doctor-subscription.js';
+import { releaseSecretsCheck, type ReleaseSecretsDeps } from './doctor-release-secrets.js';
 import type { Gap } from '@metasession.co/devaudit-core';
 import { commitsInRange, refExists, reqHasCommits } from '../lib/req-commits.js';
 
@@ -57,6 +58,8 @@ export interface DoctorOptions {
   readonly ciCycleDeps?: CiCycleDeps;
   /** Test seam for the #1346 `subscription` check (token and portal read). */
   readonly subscriptionDeps?: SubscriptionDeps;
+  /** Test seam for the #1357 `release-secrets` check (gh runner). */
+  readonly releaseSecretsDeps?: ReleaseSecretsDeps;
   /** Test seam for the #1098 `agent-permissions` check (no reads of the real home in tests). */
   readonly agentPermissionsDeps?: Partial<AgentPermissionsDeps>;
   /** Test seam for the #1116 WP8 checks (portal reads, gh runner, test groups). */
@@ -860,6 +863,11 @@ export async function collectDoctorState(options: DoctorOptions = {}, scope: { r
     await timed('agent-permissions', () => checkAgentPermissions(options.agentPermissionsDeps)),
     // DevAudit-Installer#1116 WP8: preset drift, standards fit, approval policy, run times.
     ...(consumer ? await timed('onboarding-1116', () => onboardingChecksFor(consumer, options.onboardingDeps, scope)) : []),
+    // DevAudit-Installer#1357: only inside the DevAudit installer repository: the secrets its release workflow needs.
+    ...(await timed('release-secrets', async () => {
+      const check = await releaseSecretsCheck(consumer?.repoRoot ?? (await resolveRepoRoot(process.cwd()).catch(() => process.cwd())), options.releaseSecretsDeps);
+      return check === null ? [] : [check];
+    })),
     // DevAudit-Installer#1265: this CLI and the last sync against the latest published version; non-gating, skipped offline.
     await timed('cli-version', () => cliVersionCheck(consumer, options.versionDeps)),
     // DevAudit-Installer#1297: what a pull request costs: docs-only skipping, and the documentation paths of paths_ignore.
