@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { doneReport } from '../src/install/done-report.js';
 import { syncGitignore } from '../src/update/gitignore.js';
 import { isHuskyInitDefault, writeManaged, ManagedSyncState } from '../src/update/write-managed.js';
@@ -85,7 +85,8 @@ describe('2. husky init default pre-commit is ours to replace', () => {
 describe('3. lint-staged runs eslint only when the project has an ESLint config', () => {
   /** Evaluates the real lint-staged config in `cwd` (a git repository) and returns its tasks and what it printed. */
   function load(cwd: string): { config: Record<string, string[]>; stdout: string } {
-    const script = `import c from ${JSON.stringify(LINT_STAGED_CONFIG)}; console.log('CONFIG=' + JSON.stringify(c));`;
+    // A file:// URL: on Windows a raw absolute path (D:\...) is not a valid ESM specifier (#1378).
+    const script = `import c from ${JSON.stringify(pathToFileURL(LINT_STAGED_CONFIG).href)}; console.log('CONFIG=' + JSON.stringify(c));`;
     const stdout = execFileSync('node', ['--input-type=module', '-e', script], { cwd, encoding: 'utf8' });
     const line = stdout.split('\n').find((l) => l.startsWith('CONFIG='))!;
     return { config: JSON.parse(line.slice('CONFIG='.length)), stdout };
