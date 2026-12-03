@@ -105,7 +105,7 @@ This repository uses a **GitFlow** branching model with five branch types:
 |---|---|
 | `cli/` | The `devaudit` CLI source, tests, bin entry |
 | `core/` | The `@metasession.co/devaudit-core` package — the pure shared core of the CLI and the portal |
-| `contracts/frameworks/` | The open framework registry (SOC 2, ISO 27001, ISO 29119, GDPR, EU AI Act clauses), published under Apache-2.0; see [`docs/framework-registry.md`](./docs/framework-registry.md) |
+| `contracts/frameworks/` | The framework registry (SOC 2, ISO 27001, ISO 29119, GDPR, EU AI Act clauses), proprietary like the rest of the repository; see [`docs/framework-registry.md`](./docs/framework-registry.md) |
 | `plugin-sdk/` | The `@metasession.co/devaudit-plugin-sdk` package — plugin contract types |
 | `plugins/devaudit-plugin-*/` | First-party plugins built against the SDK |
 | `sdlc/` | Framework templates that get synced into consumer projects |
@@ -113,9 +113,13 @@ This repository uses a **GitFlow** branching model with five branch types:
 | `docs/` | Operator docs + design docs (including `devaudit-cli/` build plan + ADR) |
 | `docs/ADR/` | Architectural Decision Records — immutable history |
 
+## Publishing a release
+
+Only a maintainer publishes, through `release.yml` on a tag (see [`docs/devaudit-release-procedure.md`](./docs/devaudit-release-procedure.md)). Packages go to the DevAudit portal's npm registry with `scripts/publish-to-portal.sh <package-dir>` (needs `DEVAUDIT_PUBLISH_TOKEN`; a stray `npm publish` also goes there, because each package's `publishConfig.registry` is the portal's, never public npm), and the public documents listed in `docs/public-docs.txt` with `scripts/publish-public-docs.sh`. Reading the registry needs `devaudit auth login`.
+
 ## Licensing of contributions
 
-By submitting a contribution, you agree it is licensed under the project's [Apache License 2.0](./LICENSE), per the License's contribution clause (§ 5).
+Contributions are made by Metasession Limited staff and contractors; all rights in them belong to Metasession Limited.
 
 ## Cross-repo payload contracts (#571)
 

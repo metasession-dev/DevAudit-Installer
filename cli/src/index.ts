@@ -31,7 +31,7 @@ import { runPluginRemove } from './commands/plugin/remove.js';
 import { runPluginUpdate } from './commands/plugin/update.js';
 import { logger } from './lib/logger.js';
 
-const TRACKING_ISSUE = 'https://github.com/metasession-dev/DevAudit-Installer/issues/1';
+const TRACKING_ISSUE = 'devaudit-installer#1';
 
 function applyCommonFlags(program: Command): void {
   program.addOption(new Option('--json', 'machine-readable output'));
@@ -601,7 +601,7 @@ export async function main(argv: readonly string[]): Promise<void> {
   authCmd
     .command('logout')
     .description('Delete the cached token at ~/.config/devaudit/auth.json')
-    .action(runAuthLogout);
+    .action(() => runAuthLogout());
   authCmd
     .command('status')
     .description('Show current auth state and verify the cached token')

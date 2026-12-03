@@ -6,6 +6,7 @@ import { readAuth, resolveToken, writeAuth } from '../lib/auth.js';
 import { DevAuditApiError, DevAuditClient } from '../lib/devaudit-api.js';
 import { saveViewerKey, viewerKeyName } from '../lib/viewer-keys.js';
 import { NO_REMOTE_MESSAGE, repoUrlFromRemote } from '../lib/repo-url.js';
+import { npmRegistryManualCommands, setNpmRegistry } from '../lib/npm-registry.js';
 
 /**
  * DevAudit-Installer#1116 WP11 — the account step of `devaudit scan`: after the report, offer to save it and get
@@ -241,6 +242,8 @@ export async function runAccountStep(input: AccountStepInput, deps: AccountStepD
     }
     token = polled.token;
     await writeAuth(token, base); // the same function `devaudit auth login` uses; never printed or logged
+    // DevAudit-Installer#1363: like `devaudit auth login`, point npm at the DevAudit registry (#1346); a failing npm only warns.
+    if (!(await setNpmRegistry(base, token))) say(`Your npm config was not updated (is npm installed?). To install DevAudit packages, run: ${npmRegistryManualCommands(base).join(' ; ')}`);
   }
   const client = new DevAuditClient({ token, baseUrl: tokenBase });
   const slug = slugOf(basename(input.repoRoot));

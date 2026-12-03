@@ -7,13 +7,35 @@
 Onboarding replaces the legacy manual setup sequence with **two operator actions**:
 
 1. Issue a Personal Access Token at `https://devaudit.ai/settings/tokens`.
-2. Run `npx @metasession.co/devaudit-cli@latest install <consumer-path>` with the token exported.
+2. Sign in to the DevAudit registry ([Getting the CLI](#getting-the-cli-sign-in-to-the-devaudit-registry): `devaudit auth login`, or two `npm config` lines the first time), then run `npx @metasession.co/devaudit-cli@latest install <consumer-path>` with the token exported.
 
 Everything else — DevAudit project creation, API key issuance, GitHub secrets/variables, hook framework install, branch protection, first template sync — is handled by the CLI.
 
-Onboarding is driven by the **`@metasession.co/devaudit-cli`** npm package (binary `devaudit`) — a cross-platform, native TypeScript tool with JSON output mode (`--json`) for CI. The package **ships the framework templates inside it**, so no DevAudit-Installer checkout is required. (The earlier bash installer, `scripts/sdlc-onboard.sh`, has been removed; the CLI is the only supported path.) `npx` is the canonical zero-install invocation and pulls the latest version on first run; for a permanent install run `npm install -g @metasession.co/devaudit-cli` once, then the short forms `devaudit install` / `devaudit update` / `devaudit join` work everywhere.
+Onboarding is driven by the **`@metasession.co/devaudit-cli`** package (binary `devaudit`, served by the DevAudit registry) — a cross-platform, native TypeScript tool with JSON output mode (`--json`) for CI. The package **ships the framework templates inside it**, so no DevAudit-Installer checkout is required. (The earlier bash installer, `scripts/sdlc-onboard.sh`, has been removed; the CLI is the only supported path.) `npx` is the canonical zero-install invocation and pulls the latest version on first run; for a permanent install run `npm install -g @metasession.co/devaudit-cli` once, then the short forms `devaudit install` / `devaudit update` / `devaudit join` work everywhere.
 
 This document describes the underlying flow.
+
+## Getting the CLI: sign in to the DevAudit registry
+
+From 2.0 the CLI and every `@metasession.co` package are served by the DevAudit registry (`https://devaudit.ai/api/npm/`), not by public npm. npm needs two lines in your user config, once per machine, and the registry checks on every download that your organisation has an active subscription (a trial counts).
+
+**With a CLI of 2.0 or later:** run `devaudit auth login` and paste your personal access token (issued at `https://devaudit.ai/settings/tokens`). It stores the token for the CLI and writes both npm lines. `devaudit auth logout` removes them.
+
+**The first time, with no CLI or one from 1.16.0 or earlier,** add the two lines yourself. Read the token from a hidden prompt so it does not land in your shell history:
+
+```bash
+npm config set --location=user @metasession.co:registry https://devaudit.ai/api/npm/
+read -rs DEVAUDIT_TOKEN && npm config set --location=user //devaudit.ai/api/npm/:_authToken "$DEVAUDIT_TOKEN"; unset DEVAUDIT_TOKEN
+npx @metasession.co/devaudit-cli@latest auth login   # stores the token for the CLI as well
+```
+
+**Which version is current:** `devaudit --version` is yours; `npm view @metasession.co/devaudit-cli version` (signed in) is the latest; `devaudit doctor` compares the two (`cli-version`). Upgrade a global install with `npm install -g @metasession.co/devaudit-cli@latest`, or use `npx @metasession.co/devaudit-cli@latest`, which always runs the latest.
+
+**Good to know:**
+
+- A lapsed subscription: the registry refuses the download (HTTP 402) with the portal's message, and `devaudit update` cannot start. Files already in your repository keep working, but CI fails its subscription check ([`ci-pipeline.md`](./ci-pipeline.md#subscription-check)).
+- Versions 1.16.0 and earlier stay on public npm. While the two lines are set npm asks the DevAudit registry for every `@metasession.co` package, so to run an old version name public npm for that one command: `npx --@metasession.co:registry=https://registry.npmjs.org/ @metasession.co/devaudit-cli@1.16.0 <command>`.
+- A self-hosted DevAudit server has no packages of its own: install from `devaudit.ai` as above.
 
 ## Prerequisites
 
@@ -22,7 +44,7 @@ On the operator's machine:
 - `git`, `gh` (GitHub CLI), `jq`, `curl`.
 - `gh` authenticated against the consumer's GitHub repo with admin scope (`gh auth login`).
 - Either `pre-commit` (for Python stacks) or `npx` (for Node stacks) available — the installer bootstraps the hook framework via these.
-- Node ≥ 22. The CLI itself does not need a global install — `npx @metasession.co/devaudit-cli@latest …` pulls it on first run. For repeat use, install globally: `npm install -g @metasession.co/devaudit-cli`.
+- Node ≥ 22. The CLI itself does not need a global install — `npx @metasession.co/devaudit-cli@latest …` pulls it on first run, once you are signed in to the registry ([above](#getting-the-cli-sign-in-to-the-devaudit-registry)). For repeat use, install globally: `npm install -g @metasession.co/devaudit-cli`.
 
 On the DevAudit side:
 
@@ -63,15 +85,15 @@ With `--yes`, `install` runs non-interactively from an existing `sdlc-config.jso
 6. **Issue a project-scoped API key** named `Onboarding-issued` (idempotent — won't re-issue if one already exists; will warn). This key carries the `uploader` role — write access to evidence upload and release status for this one project — and is consumed **only by CI**; never export it locally, never hand it to an agent (see [`permissions-and-tokens-reference.md`](./credentials.md) for why).
    - **Your own viewer key** is issued by default (`viewer:<your email>:<hostname>`, read-only) and saved in the DevAudit config folder, never in the repo or a repo secret. Opt out with `--no-viewer-key`; see [`credentials.md`](./credentials.md).
 7. **Set GitHub secrets** via `gh secret set`:
-   - `DEVAUDIT_API_KEY` (the just-issued uploader key)
+   - `DEVAUDIT_API_KEY` (the just-issued uploader key; mandatory since #1346: with it unset, `Quality Gates` and the release approval check fail)
    - The production URL secret (e.g. `META_AGENT_PROD_URL`)
 
    (`DEVAUDIT_USER_TOKEN` — the PAT itself — is **not** written as a repo secret; devaudit-installer#912 removed that, since nothing in generated CI ever consumed it. It stays exactly where Step 2 put it: your local `devaudit auth login` cache or exported env var.)
 8. **Set the GitHub variable** `DEVAUDIT_BASE_URL`.
-9. **Bootstrap the hook framework** — `pre-commit install` for Python, `npx husky init` for Node.
+9. **Bootstrap the hook framework** — `pre-commit install` for Python, `npx husky init` for Node. husky's own default `.husky/pre-commit` (`npm test`) is replaced by the framework hook in the sync step; any other content you put there is kept and reported as a conflict (#1370). The synced hooks skip `eslint` until the project has an ESLint config and `tsc` until it has a `tsconfig.json`, and say so in one line; a project that typechecks the synced `e2e/helpers/*.ts` under TypeScript 6 or later needs `"types": ["node"]` in its `tsconfig.json` and `@types/node`.
 10. **Set the default branch** to `integration_branch` (`develop` unless overridden in `sdlc-config.json`) — idempotent, no-op if already correct. GitHub creates every repo with `main` as default; without this, a contributor using GitHub's own UI (new-branch dropdown, "Compare & pull request") lands on `main` instead of `develop`, silently skipping the real Quality Gates workflow (which only triggers on PRs to the integration branch). See devaudit#731. Its sibling key, `release_branch` (`main` unless overridden), is where the tracked-release promotion PR (Step 3's follow-up) targets — override either if your repo uses different branch names.
-11. **Configure branch protection** on both `main` (the release branch) and `develop` (the integration branch) — required status checks: `Compliance Validation`, `DevAudit Release Approval`, `Quality Gates`. Keep third-party hosting checks such as Vercel / Railway / Cloudflare informational unless you intentionally want them to gate merges. (Required-approving-reviews set to 0 by default; raise to 1+ once your team has more than one admin.) Every change into `develop`, template syncs included, must run `Quality Gates`: never put a skip-CI tag in a commit message on a PR branch, because GitHub then creates no check run and the PR stays BLOCKED (#1020).
-12. **Sync framework templates** — populates all framework files in the consumer from the templates bundled in the CLI. Includes: SDLC/ stage docs, the canonical `INSTRUCTIONS.md`, the per-agent rule files (`AGENTS.md` for Codex/AGENTS-compatible agents, `CLAUDE.md` for Claude Code, `.cursorrules` for Cursor, `.windsurfrules` for Windsurf, `GEMINI.md` for Gemini CLI), the `.claude/skills/` orchestrator + sibling skills (Claude Code only — the other agents read `INSTRUCTIONS.md` on demand instead of auto-firing), git hooks, scripts, and CI workflows. Equivalent to a `devaudit update` run. **Any LLM-driven agent works** — Copilot, Aider, Continue, etc. read `INSTRUCTIONS.md` directly; the listed agents get a more ergonomic rule-file mechanism on top.
+11. **Configure branch protection** on both `main` (the release branch) and `develop` (the integration branch) — required status check: `Quality Gates` (the installer requires only this one, on both branches, `cli/src/lib/branch-protection-checks.ts`; it comes from the `required-check` job of `ci.yml`, see [ci-pipeline.md](./ci-pipeline.md); `Compliance Validation` and `DevAudit Release Approval` are reviewer-verified checks, not branch-protection contexts). Keep third-party hosting checks such as Vercel / Railway / Cloudflare informational unless you intentionally want them to gate merges. (Required-approving-reviews set to 0 by default; raise to 1+ once your team has more than one admin.) Every change into `develop`, template syncs included, must run `Quality Gates`: never put a skip-CI tag in a commit message on a PR branch, because GitHub then creates no check run and the PR stays BLOCKED (#1020).
+12. **Sync framework templates** — populates all framework files in the consumer from the templates bundled in the CLI. Includes: SDLC/ stage docs, the canonical `INSTRUCTIONS.md`, the per-agent rule files (`AGENTS.md` for Codex/AGENTS-compatible agents, `CLAUDE.md` for Claude Code, `.cursorrules` for Cursor, `.windsurfrules` for Windsurf, `GEMINI.md` for Gemini CLI), the `.claude/skills/` orchestrator + sibling skills (Claude Code only — the other agents read `INSTRUCTIONS.md` on demand instead of auto-firing), git hooks, scripts, and CI workflows. Equivalent to a `devaudit update` run, except that `install` first creates `scripts/` and `.github/workflows/` at the repository root when they are missing (a new repository would otherwise get no CI: `update` only fills a directory that already exists, #1368). **Any LLM-driven agent works** — Copilot, Aider, Continue, etc. read `INSTRUCTIONS.md` directly; the listed agents get a more ergonomic rule-file mechanism on top.
 
 Want a stronger E2E safety net than the default blocking smoke gate? See [`e2e-test-tiers.md`](./e2e-test-tiers.md#opting-into-the-3-tier-regression-gate) for the opt-in 3-tier (`smoke`/`critical`/`regression`) model and its `devaudit update --enable-e2e-regression` flag — most projects don't need it.
 
@@ -89,14 +111,14 @@ A preset that means you approve your own releases (A, B, or answering "I approve
 | --- | --- |
 | `--preset <A\|B\|C\|D\|custom>` | Apply that preset without the preset question. With `--yes`, A and B read the approval policy from the portal and refuse (exit code 2) unless it already allows self-approval with a recorded gap; C, D and `custom` need no check. |
 | `--compliance <none\|light\|regulated>` | Choose the preset by compliance mode, with no question: `none` is A, `light` is B, `regulated` is C. When that preset cannot be offered for the repository the next one down is used and one line says so; D is never chosen. A and B set the portal approval policy to self-approval with a recorded gap (the mode is the consent; it needs a project admin, and the repository keeps "approved by a different person" if the portal refuses). Refused together with `--preset` (exit code 2). The mapping is in [`presets.md`](./presets.md#compliance-modes). |
-| `--delivery` | Set the repository up for [DevAudit Delivery runs](./delivery-runs.md): record `delivery.enabled`, generate `.github/workflows/devaudit-delivery.yml` and its prompt file, issue a second portal key named `delivery-agent` (a live one is reused) and store the repository secrets `DEVAUDIT_AGENT_PORTAL_KEY` and `DEVAUDIT_AGENT_API_KEY`. The value of `DEVAUDIT_AGENT_API_KEY` is read from the environment variable of that name; without it the run exits with code 2 before anything is touched. A machine user's GitHub token in `DEVAUDIT_AGENT_GITHUB_TOKEN` in the environment is stored too and recorded as `delivery.github_token_source: secret` (the pilot path); without it the agent's token comes from the portal's DevAudit Agent GitHub App, which must be installed on the repository. See [`delivery-runs.md`](./delivery-runs.md#the-agents-github-token). |
+| `--delivery` | Parked with delivery runs (the portal no longer starts them); do not use it for a new repository. Set the repository up for [DevAudit Delivery runs](./delivery-runs.md): record `delivery.enabled`, generate `.github/workflows/devaudit-delivery.yml` and its prompt file, issue a second portal key named `delivery-agent` (a live one is reused) and store the repository secrets `DEVAUDIT_AGENT_PORTAL_KEY` and `DEVAUDIT_AGENT_API_KEY`. The value of `DEVAUDIT_AGENT_API_KEY` is read from the environment variable of that name; without it the run exits with code 2 before anything is touched. A machine user's GitHub token in `DEVAUDIT_AGENT_GITHUB_TOKEN` in the environment is stored too and recorded as `delivery.github_token_source: secret` (the pilot path); without it the agent's token comes from the portal's DevAudit Agent GitHub App, which must be installed on the repository. See [`delivery-runs.md`](./delivery-runs.md#the-agents-github-token). |
 | `--from-scan <file\|report-id>` | Take the suggested preset and the standards from a scan report: a file, or a saved report read from the portal (`GET /api/ci/projects/{slug}/scan-reports/{id}`) with your viewer key. A bare `<report-id>` uses the project named in `sdlc-config.json`; otherwise write `<project-slug>/<report-id>`. A report the portal does not have, a key that is not accepted, or no key (`devaudit join` issues one) exit with code 2 and name the file as the alternative. |
 
 Re-running `install` on a project that has a configuration but no `onboarding_preset` offers "Keep my current settings" first and applies no preset or policy unless you choose one. `devaudit join` asks nothing and writes no preset or policy; it prints the project's preset. `--yes` without `--preset` behaves as before.
 
 ### Headless install (`--yes --compliance <mode>`)
 
-`devaudit install --yes --compliance <none|light|regulated> [--delivery]` sets a repository up with no one at a terminal: the DevAudit portal uses it to prepare a client repository for the Delivery offer. It completes with no prompt, even in a repository that has no `sdlc-config.json` yet: every question takes its documented default (the project slug from the folder name, the stack and working directory from detection, the host `railway` unless `--host` says otherwise). Authenticate with `--token` or `DEVAUDIT_USER_TOKEN`.
+`devaudit install --yes --compliance <none|light|regulated> [--delivery]` sets a repository up with no one at a terminal: it was built for the portal to prepare a client repository for delivery runs, which are now parked, and still works for any setup with no one at a terminal. It completes with no prompt, even in a repository that has no `sdlc-config.json` yet: every question takes its documented default (the project slug from the folder name, the stack and working directory from detection, the host `railway` unless `--host` says otherwise). Authenticate with `--token` or `DEVAUDIT_USER_TOKEN`.
 
 The install steps were checked for anything that asks a question under `--yes`. Two things did, and are fixed:
 
@@ -156,10 +178,10 @@ Beyond the secrets `install` sets automatically (step 7 above), your chosen host
 ```bash
 cd ../new-consumer
 git status                # confirm the files synced
-git checkout -b feat/sdlc-onboarding
+git checkout -b chore/sdlc-onboarding
 git add -A
-git commit -m "feat: onboard <slug> to Metasession SDLC"
-git push -u origin feat/sdlc-onboarding
+git commit -m "chore: onboard <slug> to Metasession SDLC"
+git push -u origin chore/sdlc-onboarding
 gh pr create --base develop
 ```
 
@@ -237,7 +259,7 @@ Without `--add-target`, `install` refuses (rather than clobbering) when it detec
 **What becomes target-aware once `targets` has more than one entry:**
 
 - **CI workflow files** are namespaced per target: `ci.yml` → `ci-example-polyglot-api.yml` / `ci-example-polyglot-ui.yml`, and the job/check names inside them get a `(example-polyglot-api)` / `(example-polyglot-ui)` suffix so two targets' pipelines don't collide on the same filename or check name.
-- **Trigger paths** are scoped to each target's `working_directory`, so a commit touching only `example-polyglot-ui/` doesn't fire `example-polyglot-api`'s pipeline and vice versa (a target at the repo root can't be scoped this way and keeps unscoped triggers).
+- **Each target's plan** treats the other targets' `working_directory` trees as documentation-only, so a commit touching only `example-polyglot-ui/` runs no gates in `example-polyglot-api`'s pipeline and vice versa; both pipelines still report their `Quality Gates (<target>)` (a target at the repo root can't be scoped this way). The plan and required-check jobs are namespaced like every other job.
 - **`api_key_secret` names** are derived per target (not the single `DEVAUDIT_API_KEY` every single-target repo uses) — GitHub repo secrets are repo-scoped, not per-directory, so reusing that name across targets would have the second target's install silently overwrite the first target's key.
 - **Branch protection** required checks are applied per target (`Quality Gates (web)`, `Quality Gates (api)`, …) via a read-merge-write against GitHub's API — a second target's `install`/`--add-target` run unions its check into whatever's already required rather than replacing the list, so it can't silently drop another target's requirement.
 - **`devaudit update`** resyncs every target's namespaced CI files and re-verifies branch protection for all of them in one run, not just the most-recently-installed target.
@@ -320,7 +342,7 @@ A trace of an early `devaudit install ../EXAMPLE-PYTHON-SERVICE` run (the bash i
   ✓ main -> develop
 
 == 10/12 · Configure branch protection ==
-  ✓ Branch protection on main: required checks ["Compliance Validation","DevAudit Release Approval","Quality Gates"]
+  ✓ Branch protection on main: required checks ["Quality Gates"]
   ✓ Branch protection on develop: required checks ["Quality Gates"]
   ⚠ Required approving reviews set to 0 — raise to 1+ once your team has multiple admins.
 
@@ -335,10 +357,10 @@ A trace of an early `devaudit install ../EXAMPLE-PYTHON-SERVICE` run (the bash i
   Next steps:
     cd .../EXAMPLE-PYTHON-SERVICE
     git status
-    git checkout -b feat/sdlc-onboarding
+    git checkout -b chore/sdlc-onboarding
     git add -A
-    git commit -m "feat: onboard example-app to Metasession SDLC"
-    git push -u origin feat/sdlc-onboarding
+    git commit -m "chore: onboard example-app to Metasession SDLC"
+    git push -u origin chore/sdlc-onboarding
     gh pr create --base main
 ```
 

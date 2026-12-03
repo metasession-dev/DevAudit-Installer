@@ -42,6 +42,13 @@ on:
       - 'scripts/release-validation.test.sh'
       - 'scripts/check-package-contents.sh'
       - 'scripts/check-package-contents.test.sh'
+      - 'scripts/publish-to-portal.sh'
+      - 'scripts/publish-to-portal.test.sh'
+      - 'scripts/publish-public-docs.sh'
+      - 'scripts/publish-public-docs.test.sh'
+      - 'scripts/verify-npm-publication.sh'
+      - 'scripts/verify-npm-publication.test.sh'
+      - 'docs/public-docs.txt'
       - 'scripts/runner-host/**'
       - 'tests/release-pipeline-e2e/**'
       - '.github/workflows/template-lint.yml'
@@ -75,6 +82,13 @@ on:
       - 'scripts/release-validation.test.sh'
       - 'scripts/check-package-contents.sh'
       - 'scripts/check-package-contents.test.sh'
+      - 'scripts/publish-to-portal.sh'
+      - 'scripts/publish-to-portal.test.sh'
+      - 'scripts/publish-public-docs.sh'
+      - 'scripts/publish-public-docs.test.sh'
+      - 'scripts/verify-npm-publication.sh'
+      - 'scripts/verify-npm-publication.test.sh'
+      - 'docs/public-docs.txt'
       - 'scripts/runner-host/**'
       - 'tests/release-pipeline-e2e/**'
       - '.github/workflows/template-lint.yml'
@@ -85,7 +99,7 @@ permissions:
 jobs:
   source-path-lint:
     name: Verify source paths in workflow templates
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'self-hosted' }}
     steps:
       - uses: actions/checkout@v6
 
@@ -96,7 +110,8 @@ jobs:
           # resolve against scripts/ (the post-install path), not
           # sdlc/files/ (the repo-relative template path).
           # DevAudit-Installer#571 — Gap 2 prevention.
-          if grep -r "source sdlc/files/" sdlc/files/ci/*.template; then
+          # Recursive (DevAudit-Installer#1335): python/, runners/ and fragments/ too.
+          if grep -rn --include='*.template' "source sdlc/files/" sdlc/files/ci/; then
             echo ""
             echo "FAIL: workflow templates must source from scripts/ not sdlc/files/"
             echo "These paths do not exist after installation into a consumer project."
@@ -119,6 +134,12 @@ jobs:
           bash sdlc/files/_common/scripts/check-deferred-reqs-in-range.test.sh
           bash sdlc/files/_common/scripts/provenance-gated-commit.test.sh
           bash sdlc/files/_common/scripts/find-tested-run.test.sh
+          bash sdlc/files/_common/scripts/ci-plan.test.sh
+          bash sdlc/files/_common/scripts/ci-required-check.test.sh
+          bash sdlc/files/_common/scripts/ci-cycle-report.test.sh
+          bash sdlc/files/_common/scripts/check-entitlement.test.sh
+          bash sdlc/files/_common/scripts/close-out-report-merged.test.sh
+          bash sdlc/files/_common/scripts/ci-rerun-release-checks.test.sh
           bash sdlc/files/_common/scripts/standalone-housekeeping-release.test.sh
           bash sdlc/files/_common/scripts/evaluate-npm-audit.test.sh
 
@@ -247,6 +268,12 @@ jobs:
           bash scripts/check-package-contents.test.sh
           bash scripts/release-procedure-contract.test.sh
           bash scripts/lint-shell-failure-modes.sh sdlc/files
+
+      - name: Publish scripts and registry verification tests (DevAudit-Installer#1346)
+        run: |
+          bash scripts/publish-to-portal.test.sh
+          bash scripts/publish-public-docs.test.sh
+          bash scripts/verify-npm-publication.test.sh
 
       - name: Run extract-release-metadata tests
         run: |

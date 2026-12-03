@@ -48,7 +48,7 @@ describe('@metasession.co/devaudit-core in the release (DevAudit-Installer#1116 
     };
     const sdk = at('plugin-sdk — install + build + publish');
     const core = at('core — install + build + test + publish');
-    const verifyCore = at('Verify core is publicly installable');
+    const verifyCore = at('Verify core is installable from the DevAudit registry');
     const pinCore = at('Pin core version in the cli');
     const cli = at('cli — install + build + publish');
     expect(sdk).toBeLessThan(core);
@@ -77,12 +77,14 @@ describe('@metasession.co/devaudit-core in the release (DevAudit-Installer#1116 
     const job = workflow.jobs['core-prerelease'];
     expect(job).toBeDefined();
     expect(job!.if).toBe("github.event_name == 'workflow_dispatch' && inputs.mode == 'core-prerelease'");
-    expect(job!.permissions).toEqual({ contents: 'read', 'id-token': 'write' });
+    expect(job!.permissions).toEqual({ contents: 'read' });
     expect(job!.steps[0]?.run).toContain('refs/heads/develop');
     const runs = job!.steps.map((step) => step.run ?? '').join('\n');
-    expect(runs).toContain('npm publish --provenance --access public --tag next');
-    expect(runs.match(/npm publish/g)).toHaveLength(1);
-    const publishStep = job!.steps.find((step) => (step.run ?? '').includes('npm publish'));
+    // #1346: the portal derives the dist-tag (a prerelease is `next`); nothing publishes to public npm.
+    expect(runs).toContain('publish-to-portal.sh');
+    expect(runs.match(/publish-to-portal\.sh/g)).toHaveLength(1);
+    expect(runs).not.toContain('npm publish');
+    const publishStep = job!.steps.find((step) => (step.run ?? '').includes('publish-to-portal.sh'));
     expect(publishStep?.['working-directory']).toBe('core');
     expect(runs).toContain('VER="${BASE}-next.${SHA7}"');
     expect(runs).toContain('verify-npm-publication.sh @metasession.co/devaudit-core');
@@ -100,12 +102,12 @@ describe('authoritative release lifecycle workflow templates (#405)', () => {
     const source = readFileSync(resolve(root, '.github/workflows/release.yml'), 'utf8');
     const verifier = readFileSync(resolve(root, 'scripts/verify-npm-publication.sh'), 'utf8');
     const verificationNames = [
-      'Verify plugin-sdk is publicly installable',
-      'Verify core is publicly installable',
-      'Verify CLI is publicly installable',
-      'Verify Prisma plugin is publicly installable',
-      'Verify evidence-export plugin is publicly installable',
-      'Verify SDLC engine is publicly installable',
+      'Verify plugin-sdk is installable from the DevAudit registry',
+      'Verify core is installable from the DevAudit registry',
+      'Verify CLI is installable from the DevAudit registry',
+      'Verify Prisma plugin is installable from the DevAudit registry',
+      'Verify evidence-export plugin is installable from the DevAudit registry',
+      'Verify SDLC engine is installable from the DevAudit registry',
     ];
 
     for (const name of verificationNames) {
@@ -113,25 +115,42 @@ describe('authoritative release lifecycle workflow templates (#405)', () => {
       expect(source.indexOf(name)).toBeLessThan(source.indexOf('Create GitHub Release'));
     }
     expect(verifier).toContain('npm view "${PACKAGE_NAME}@${EXPECTED_VERSION}" version');
-    expect(verifier).toContain('curl --fail --silent --show-error --location --head "$tarball_url"');
-    expect(verifier).toContain('Public npm verification timed out');
+    expect(verifier).toContain('curl --fail --silent --show-error --location --head ${curl_auth[@]+"${curl_auth[@]}"} "$tarball_url"');
+    expect(verifier).toContain('Registry verification timed out');
+    // #1346: the registry is the portal's, read with the release read key
+    expect(verifier).toContain('https://devaudit.ai/api/npm/');
+    expect(verifier).toContain('NPM_PUBLICATION_READ_KEY');
   });
 
   it('provenance requires a real ci.yml Quality Gates success on the latest code-bearing commit (#971)', () => {
-    const source = template('quality-gates-provenance.yml.template');
+    // DevAudit-Installer#1335: the release provenance is a job of ci.yml (the release-checks fragment).
+    const source = template('fragments/release-checks-jobs.yml.template');
     const helper = commonScript('provenance-gated-commit.sh');
     expect(source).toContain('bash scripts/provenance-gated-commit.sh gated-commit');
     expect(source).toContain('"$VERIFY" "$GATED_SHA" "$CURRENT_RUN_ID"');
     expect(source).toContain('VERIFY=real-ci-success');
-    expect(source).toContain('CI_WORKFLOW_PATH: .github/workflows/ci.yml');
+    expect(source).toContain('WORKFLOW_REF: ${{ github.workflow_ref }}');
+    expect(source).not.toContain('CI_WORKFLOW_PATH');
     expect(source).toContain('{{PATHS_IGNORE_LIST}}');
     expect(source).toContain('fetch-depth: 0');
     expect(source).toContain('does not count for code beneath it');
-    expect(source).toContain('MAX_ATTEMPTS=10');
-    // Hotfix dispatch path is unchanged.
-    expect(source).toContain('gh workflow run ci.yml --ref "$HEAD_REF"');
+    // #1335 D16: one check, no wait; the passing integration run re-runs it.
+    expect(source).not.toContain('MAX_ATTEMPTS');
+    expect(source).not.toContain('sleep');
+    expect(source).toContain('this check is re-run automatically when it passes');
+    const required = template('fragments/required-check-job.yml.template');
+    expect(required).toContain('run: bash scripts/ci-rerun-release-checks.sh');
+    expect(required).toContain('continue-on-error: true');
+    expect(required).toContain("if: ${{ success() && github.event_name != 'pull_request' && github.ref_name == '{{INTEGRATION_BRANCH}}' }}");
+    expect(required).toContain('actions: write');
+    expect(required).toContain('pull-requests: read');
+    // #1335: no dispatch-and-watch for hotfixes; the plan runs the gates in the hotfix pull request's own run.
+    expect(source).not.toContain('gh workflow run ci.yml');
+    expect(commonScript('ci-plan.sh')).toContain('hotfix/*|fix/hotfix-*) mode=hotfix ;;');
     // The helper resolves each check-run's workflow run and compares .path.
-    expect(helper).toContain("--jq '.path'");
+    // #1335 — the run's path and event: only push and workflow_dispatch runs count.
+    expect(helper).toContain("--jq '[.path, .event] | @tsv'");
+    expect(helper).toContain('push|workflow_dispatch) ;;');
     expect(helper).toContain('/actions/runs/${run_id}');
     expect(helper).toContain('"${run_path%%@*}" = "$CI_WORKFLOW_PATH"');
     expect(helper).toContain('.conclusion == \\"success\\"');
@@ -231,6 +250,10 @@ describe('authoritative release lifecycle workflow templates (#405)', () => {
     // instead of hanging the job or failing it outright.
     expect(step).toContain('did not merge within');
     expect(step).toContain('workflow_dispatch');
+    // #1334: three minutes at most, so the runner is free for the close-out PR's own checks.
+    expect(step).toContain('MAX_ATTEMPTS=6');
+    expect(step).toContain('SLEEP_SECONDS=30');
+    expect(step).not.toContain('MAX_ATTEMPTS=40');
 
     // Resolved values are guarded and logged the same way as the sibling
     // pr_opened step (devaudit-installer#601) — no silent jq/curl aborts.
@@ -287,12 +310,12 @@ describe('authoritative release lifecycle workflow templates (#405)', () => {
 
   it('records quality-gate lifecycle around execution and uses the upstream job result', () => {
     const source = template('ci.yml.template');
-    // #1298: the needs list and the result expression carry tokens that render to the old text when reuse is off.
-    expect(source).toContain('quality-gates:\n    name: Quality Gates\n    needs: [register-release{{REUSE_FIND_NEEDS}}]');
+    // #1335: the gate job keeps its id (evidence identity) under a new display name; the plan decides whether it runs.
+    expect(source).toContain('quality-gates:\n    name: Run quality gates\n    needs: [plan, register-release]');
     expect(source.indexOf('Start authoritative quality-gate execution')).toBeLessThan(
       source.indexOf('- name: TypeScript Check'),
     );
-    expect(source).toContain('case "${{ {{REUSE_GATES_RESULT}} }}" in');
+    expect(source).toContain("case \"${{ needs.plan.outputs.reuse == 'true' && 'success' || needs.quality-gates.result }}\" in");
     expect(source).toContain('--environment ci');
     expect(source).not.toContain('case "${{ job.status }}" in');
   });
@@ -566,7 +589,7 @@ describe('authoritative release lifecycle workflow templates (#405)', () => {
     );
   });
 
-  it.each(['ci.yml.template', 'feature-e2e.yml.template'])(
+  it.each(['ci.yml.template', 'fragments/feature-e2e-jobs.playwright.yml.template'])(
     'fails loudly instead of silently swallowing a stale E2E dev server on %s (#820)',
     (name) => {
       const source = template(name);
@@ -658,7 +681,7 @@ describe('authoritative release lifecycle workflow templates (#405)', () => {
   });
 
   it('hard-bounds generated dev-server readiness probes (#544)', () => {
-    for (const workflow of ['ci.yml.template', 'feature-e2e.yml.template']) {
+    for (const workflow of ['ci.yml.template', 'fragments/feature-e2e-jobs.playwright.yml.template']) {
       expect(template(workflow)).toContain(
         'timeout --signal=TERM --kill-after=15s 150s npx wait-on http://localhost:{{E2E_PORT}} --timeout 120000',
       );
@@ -692,7 +715,7 @@ describe('authoritative release lifecycle workflow templates (#405)', () => {
     expect(resolve).toContain('No release found for ${LOOKUP_PREFIX}');
     expect(resolve).not.toContain('case "$STATUS"');
     const enforce = source.slice(order[3], order[4]);
-    expect(enforce).toContain("if: env.BOOTSTRAP_MODE != 'true' && steps.standalone.outputs.standalone != 'true'");
+    expect(enforce).toContain("if: steps.standalone.outputs.standalone != 'true'");
     expect(enforce).not.toContain('github.event_name == ');
     expect(enforce).toContain('uat_approved|prod_review|prod_approved|released)');
     expect(enforce).toContain("release approval required (have an authorised reviewer approve in DevAudit;");
@@ -918,6 +941,19 @@ describe('authoritative release lifecycle workflow templates (#405)', () => {
     it('is registered in the CI template sync list', () => {
       const source = readFileSync(resolve(root, 'cli/src/update/ci-templates.ts'), 'utf8');
       expect(source).toContain("'close-out-reconcile.yml.template'");
+    });
+
+    // DevAudit-Installer#1334 — close-out-release.yml waits only three minutes, so the reconcile run reports the
+    // completion of close-out pull requests that merged later (by auto-merge, which starts no `closed` run).
+    it('reports the completion of recently merged close-out pull requests, without failing the run', () => {
+      const source = template('close-out-reconcile.yml.template');
+      const idx = source.indexOf('Report completion of recently merged close-out pull requests');
+      expect(idx).toBeGreaterThan(-1);
+      const step = source.slice(idx, source.indexOf('Open a tracking issue for auditability'));
+      expect(step).toContain('continue-on-error: true');
+      expect(step).toContain('bash scripts/close-out-report-merged.sh');
+      expect(step).toContain('DEVAUDIT_API_KEY: ${{ secrets.{{API_KEY_SECRET}} }}');
+      expect(source).toContain('pull-requests: read');
     });
 
     it('close-out-reconcile.sh detects a pending ticket whose REQ already shipped to origin/main', () => {

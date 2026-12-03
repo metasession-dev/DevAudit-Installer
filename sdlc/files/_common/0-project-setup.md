@@ -24,6 +24,8 @@ This guide configures a new project so that the five pipeline workflows can run 
 
 The DevAudit CLI (`@metasession.co/devaudit-cli`) automates almost all of this guide. It writes `sdlc-config.json`, creates the DevAudit project, issues an API key, sets the GitHub secrets and variables, installs the hook framework, configures branch protection, and syncs the framework templates (CI workflows, hooks, scripts). The command starts in seconds; the full operator onboarding flow usually takes about 5-10 minutes.
 
+> Sign in first (`devaudit auth login`, or the two `npm config` lines in [Getting the CLI](https://devaudit.ai/docs/onboarding.md#getting-the-cli-sign-in-to-the-devaudit-registry) the first time) so npm can reach the DevAudit registry.
+
 ```bash
 npm install -g @metasession.co/devaudit-cli   # requires Node >= 22
 devaudit auth login                            # paste your PAT (issued at https://devaudit.ai/settings/tokens)
@@ -32,9 +34,9 @@ devaudit install ../path/to/this-project
 
 `install` also issues your own read-only viewer key (saved in `~/.config/devaudit/viewer-keys.json`, never in the repo) and ends with a Credentials block that reports what this machine holds. The project API key it sets is CI-only: never export it locally.
 
-The CLI ships the framework templates inside the package, so no DevAudit-Installer checkout is needed. If `sdlc-config.json` already exists in the target, `install` runs non-interactively from it and preserves your customisations (`app_env`, `build_env`, `e2e_*`, etc.). See [`docs/onboarding.md` in DevAudit-Installer](https://github.com/metasession-dev/DevAudit-Installer/blob/main/docs/onboarding.md) for the full walkthrough.
+The CLI ships the framework templates inside the package, so no DevAudit-Installer checkout is needed. If `sdlc-config.json` already exists in the target, `install` runs non-interactively from it and preserves your customisations (`app_env`, `build_env`, `e2e_*`, etc.). See [`docs/onboarding.md` in DevAudit-Installer](https://devaudit.ai/docs/onboarding.md) for the full walkthrough.
 
-> **Version checks use npm, not GitHub releases.** The CLI is published to npm as `@metasession.co/devaudit-cli`. Check your installed version with `devaudit --version` and the latest published version with `npm view @metasession.co/devaudit-cli version`. Upgrade with `npm install -g @metasession.co/devaudit-cli@latest`. The `npx @metasession.co/devaudit-cli@latest` invocation always pulls the latest from npm — no global install needed for one-off or CI use.
+> **Versions come from the DevAudit registry, not public npm or GitHub releases** (from 2.0; [Getting the CLI](https://devaudit.ai/docs/onboarding.md#getting-the-cli-sign-in-to-the-devaudit-registry)). Check your installed version with `devaudit --version` and the latest with `npm view @metasession.co/devaudit-cli version` (signed in), or let `devaudit doctor` compare them. Upgrade with `npm install -g @metasession.co/devaudit-cli@latest`. The `npx @metasession.co/devaudit-cli@latest` invocation always pulls the latest — no global install needed for one-off use.
 
 If you take the fast path, skip to Step 6 (Tier 1 docs reference) — Steps 1–5 are handled automatically. The remaining manual steps in this guide are still relevant: project-specific customisation of `INSTRUCTIONS.md` and `CLAUDE.md`, optional UAT-environment configuration, and verifying the first end-to-end release walks through Stages 1–5 cleanly.
 
@@ -82,7 +84,7 @@ Configure in GitHub → Settings → Branches → Branch protection rules:
 - [x] Require approvals: 1 (adjust if team size requires more)
 - [x] Require status checks to pass before merging
   - Add these required checks after CI is configured (Step 4):
-    - `Quality Gates` (the consolidated CI job from `ci.yml` — TypeScript, SAST, dependency audit, E2E, build)
+    - `Quality Gates` (the required-check job of `ci.yml`: it passes when the TypeScript, SAST, dependency audit, E2E and build gates passed, or when the change touches only documentation)
     - `DevAudit Release Approval` (from `check-release-approval.yml` — blocks merge until the release is approved in DevAudit. Re-run the workflow after approving in DevAudit to turn the check green)
 - [x] Require branches to be up to date before merging
 - [x] Do not allow bypassing the above settings
@@ -143,7 +145,7 @@ This is the **independent verification gate**. Tests run locally during developm
 | CI | Push to `develop` | TypeScript + SAST + dependency audit + E2E + build | Quality gates + independent verification |
 | Deploy | Merge to `main` | Auto-deploy to hosting platform | Production release |
 
-PRs to the integration branch run `Quality Gates` before merge. PRs to `main` do not trigger a duplicate quality-gates run; branch protection required status checks ensure the commit already passed Quality Gates on the integration branch.
+PRs to the integration branch run `Quality Gates` before merge. PRs to `main` do not run the gates again: the `Release provenance` job of `ci.yml` checks that the latest code-bearing commit already passed `Quality Gates` on the integration branch (a hotfix PR runs the gates itself).
 
 ### GitHub Actions Workflow File
 
@@ -151,9 +153,11 @@ PRs to the integration branch run `Quality Gates` before merge. PRs to `main` do
 > generate it from the canonical template; it is the load-bearing path for the
 > compliance gates and drifts the moment it's retyped.
 
-The generated `ci.yml` is a single `quality-gates` job (TypeScript + SAST +
-dependency audit + E2E + build, all on every push to `develop`) **plus two
-DevAudit jobs that are mandatory and easy to miss:**
+The generated `ci.yml` has a `plan` job that decides what each run does, a
+`quality-gates` job (TypeScript + SAST + dependency audit + E2E + build, on every
+pull request and push with code), the `Quality Gates` required check, the feature
+E2E and the release-PR checks, **plus two DevAudit jobs that are mandatory and easy
+to miss:**
 
 - **`register-release`** — registers the release in DevAudit and syncs known
   requirements from `RTM.md`, so the UAT gate can find the release.

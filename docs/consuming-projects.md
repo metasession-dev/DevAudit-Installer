@@ -22,6 +22,8 @@ The DevAudit portal itself does **not** consume the SDLC framework — it would 
 1. Issue a Personal Access Token at `https://devaudit.ai/settings/tokens`.
 2. Run the CLI installer:
 
+   > Sign in first (`devaudit auth login`, or the two `npm config` lines in [Getting the CLI](./onboarding.md#getting-the-cli-sign-in-to-the-devaudit-registry) the first time) so npm can reach the DevAudit registry.
+
    ```bash
    export DEVAUDIT_USER_TOKEN="mctok_..."
 
@@ -126,13 +128,13 @@ The framework uses a **copy-and-customize** model. `_common/` docs define univer
 
 ### Finding the latest version
 
-The CLI is distributed via **npm** — not GitHub releases. To check what version you have and what's latest:
+From 2.0 the CLI is served by the DevAudit registry, not public npm or GitHub releases; sign in once per machine ([Getting the CLI](./onboarding.md#getting-the-cli-sign-in-to-the-devaudit-registry)). To check what version you have and what's latest:
 
 ```bash
 # Your installed version:
 devaudit --version
 
-# Latest version on npm:
+# Latest version (read from the DevAudit registry once signed in):
 npm view @metasession.co/devaudit-cli version
 
 # All published versions:
@@ -145,7 +147,7 @@ If you have a global install that's behind, upgrade:
 npm install -g @metasession.co/devaudit-cli@latest
 ```
 
-Or skip the global install entirely — `npx @metasession.co/devaudit-cli@latest` always pulls the latest from npm on first run.
+Or skip the global install entirely — `npx @metasession.co/devaudit-cli@latest` always pulls the latest from the DevAudit registry on first run. `devaudit doctor` also reports a CLI or a sync that is behind (`cli-version`).
 
 ### Re-syncing existing consumers
 
@@ -358,8 +360,7 @@ representative examples, beyond the E2E-specific ones covered in
 - `runner` — the `{{RUNNER}}` → `vars.CI_RUNNER_LABEL` indirection.
 - `typescript_check_env` — env on the TypeScript Check step.
 - `install_flags` — flags on `npm ci`.
-- `paths_ignore_pull_request` (`true` for a new install, `false` for a project onboarded earlier until it opts in) — also apply `paths_ignore` to pull requests: a pull request that changes only those paths does not start `ci.yml`, and `ci-status-fallback.yml` reports `Quality Gates` for it (only for such a pull request). See [`compliance-gates.md`](compliance-gates.md#docs-only-pull-requests-1290).
-- `paths_ignore` — file-path globs that don't trigger `ci.yml`'s push event (and are correspondingly included in `ci-status-fallback.yml`'s satisfy-branch-protection-on-docs-only-commits filter). Ships with a sensible default list in `sdlc-config.example.json`; extend it if your repo has its own docs-only or generated-file paths that shouldn't trigger a full CI run.
+- `paths_ignore` — file-path globs whose changes alone never need the quality gates, on pull requests and pushes alike: the plan job of `ci.yml` skips the gates and `Quality Gates` still reports (a change to `.github/workflows/` always runs them). Ships with a sensible default list in `sdlc-config.example.json`; extend it if your repo has its own docs-only or generated-file paths. See [`ci-pipeline.md`](ci-pipeline.md#documentation-only-changes). (`paths_ignore_pull_request` and `reuse_pull_request_gates` are retired, #1335.)
 - `release_branch` / `integration_branch` — override the assumed `main`/`develop` naming (see [`onboarding.md`](onboarding.md)).
 - `database_service` / `database_image` / `database_port` / `database_env` — a container-service database for CI (see [`e2e-local-db-ci.md`](e2e-local-db-ci.md)).
 
@@ -497,7 +498,7 @@ and promoting it through their normal GitFlow. The installed framework version
 is the CLI package version; do not use old `sdlc-v1.x` Git tags as the current
 consumer update mechanism.
 
-Check the installed and public versions with:
+Check the installed and latest versions (signed in to the DevAudit registry) with:
 
 ```bash
 devaudit --version
@@ -601,7 +602,7 @@ After making changes to the SDLC framework in DevAudit:
 
 ## Release-PR Quality Gates provenance
 
-`quality-gates-provenance.yml` runs on PRs to the release branch. For a release PR (`develop → main`) it does not accept just any `Quality Gates` success on the head SHA: it finds the latest commit in `origin/<release>..<head>` that touches a path outside `paths_ignore` and requires a real `ci.yml` `Quality Gates` success on that commit. The docs-only `CI Status Fallback` status (which `ci.yml` leaves in place on compliance/doc commits) does not count for code beneath it. If the code commit never got a real `ci.yml` run — for example the self-hosted runner was offline — the release PR stays red; rerun CI on the commit named in the error, or push it through the develop flow. Entirely docs-only ranges still pass on the fallback. Hotfix PRs are unchanged (they dispatch `ci.yml` directly). See REQ-FRAMEWORK-CIYML-023 in `docs/SRS.md`.
+On a release PR (`develop → main`), the `Release provenance` job of `ci.yml` requires a successful `Quality Gates` from a push or manual run on the latest code-bearing commit in the range; a pull request run never counts, and hotfix PRs run the gates themselves. See [`ci-pipeline.md`](ci-pipeline.md#release-pull-requests-provenance) and REQ-FRAMEWORK-CIYML-023 in `docs/SRS.md`.
 
 ## See also
 

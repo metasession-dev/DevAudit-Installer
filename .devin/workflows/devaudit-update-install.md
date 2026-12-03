@@ -59,6 +59,8 @@ You will need:
 - Your project slug (the name registered on the DevAudit portal)
 - Your stack (e.g. `node`, `python`) and host (e.g. `railway`, `vercel`)
 
+> Sign in first (`devaudit auth login`, or the two `npm config` lines in [Getting the CLI](https://devaudit.ai/docs/onboarding.md#getting-the-cli-sign-in-to-the-devaudit-registry) the first time) so npm can reach the DevAudit registry.
+
 ```bash
 DEVAUDIT_USER_TOKEN=your_token_here npx @metasession.co/devaudit-cli install --yes
 ```
@@ -135,7 +137,7 @@ Key files to expect:
 - `.github/workflows/ci.yml` — CI pipeline with quality gates
 - `scripts/` — evidence upload, compliance validation scripts
 - `INSTRUCTIONS.md`, `CLAUDE.md`, `.cursorrules`, `.windsurfrules` — AI agent pointers
-- `.claude/skills/` — sdlc-implementer, e2e-test-engineer and e2e-test-data skills (the latter owns seed, reset and test-data drift; `e2e_data_isolation` in `sdlc-config.json` declares where the tests get their data)
+- `.claude/skills/` — sdlc-implementer, e2e-test-engineer, ci-cycle-time and e2e-test-data skills (`ci-cycle-time` diagnoses slow CI; the last owns seed, reset and test-data drift; `e2e_data_isolation` in `sdlc-config.json` declares where the tests get their data)
 - `.gitignore` — sentinel file entries
 
 ### 5. Hand off to the sdlc-implementer skill

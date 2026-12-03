@@ -237,20 +237,125 @@ export const CHECK_EXPLANATIONS: Readonly<Record<string, GapExplanation>> = {
     guidance: 'Set `uat.enabled` and `uat.url` in sdlc-config.json once a UAT environment exists, or `devaudit configure set uat.mode manual` to have a tester run the procedure by hand.',
   },
   // DevAudit-Installer#1297
-  'pull-request-gates': {
-    title: 'Documentation-only pull requests run the full quality gates',
-    why: 'Evidence and documentation pull requests are frequent (every requirement opens several), and by default each one runs the whole Quality Gates job although it changes no code. On a shared runner that is tens of minutes per pull request. The push filter already skips such changes; the pull request filter does not unless paths_ignore_pull_request is true.',
-    guidance: 'Run `devaudit configure set paths_ignore_pull_request true`, then `devaudit update` on a fix branch. A pull request with any code file still runs everything, and the release pull request is unchanged.',
+  // DevAudit-Installer#1335
+  'ci-pipeline': {
+    title: 'Something from before the single CI pipeline is left',
+    why: 'Since DevAudit-Installer#1335 one workflow, ci.yml, reports the required check Quality Gates: a plan job decides what runs, the feature E2E and the release provenance are jobs of it, and two configuration keys were retired. A leftover from the earlier layout either does nothing or, for a kept workflow, reports a second Quality Gates check.',
+    guidance: 'Follow the finding: delete the leftover workflow, remove the retired key, or change the Playwright guard. See docs/ci-pipeline.md, section "Upgrading from the earlier layout".',
   },
-  'pull-request-gates:docs-only-skip-off': {
-    title: 'Every pull request runs the full gates, even one that changes only documentation',
-    why: 'paths_ignore_pull_request is not true, so the pull request trigger of ci.yml has no path filter. A project onboarded before the key existed keeps this behaviour until it opts in: `devaudit update` never changes it.',
-    guidance: 'Set it with `devaudit configure set paths_ignore_pull_request true` and regenerate with `devaudit update`. A pull request that edits a workflow file always runs the gates.',
+  'ci-pipeline:legacy-workflow': {
+    title: 'A workflow the single CI pipeline replaced is still there',
+    why: 'ci-status-fallback.yml, quality-gates-provenance.yml and feature-e2e.yml are no longer generated: ci.yml does their work. update removes an unmodified copy and keeps a modified one. A copy that is left reports a second check named Quality Gates, which can pass or fail independently of the real one.',
+    guidance: 'Delete it on a fix branch (git rm .github/workflows/<file>) after reading the .devaudit-new note if update kept it as a conflict, and move any customisation into sdlc-config.json.',
+  },
+  'ci-pipeline:retired-key': {
+    title: 'sdlc-config.json still has a retired key',
+    why: 'paths_ignore_pull_request and reuse_pull_request_gates were retired: documentation-only changes always skip the gates, and a merge always reuses the result of a pull request run that tested the same tree. The keys have no effect any more; configure set refuses them.',
+    guidance: 'Remove the key from sdlc-config.json.',
+  },
+  'ci-pipeline:feature-workflow-guard': {
+    title: 'A Playwright config guards on the old feature workflow name',
+    why: 'The feature E2E used to be its own workflow, Feature In-Scope E2E, and some configs left a project out of it by testing GITHUB_WORKFLOW. It is a job of ci.yml now, so GITHUB_WORKFLOW is CI Pipeline, the guard never matches, and the project it should skip (often a destructive regression project) runs in the feature E2E.',
+    guidance: "Test process.env.GITHUB_JOB === 'feature-e2e' instead (or process.env.DEVAUDIT_E2E_SCOPE === 'feature').",
+  },
+  'pull-request-gates': {
+    title: 'Documentation-only changes may still run the full quality gates',
+    why: 'The plan job of ci.yml skips the gates for a pull request or a push that changes only paths_ignore paths (DevAudit-Installer#1335). A documentation path that paths_ignore leaves out makes such a change run the whole Quality Gates job, tens of minutes on a shared runner.',
+    guidance: 'Add the documentation paths the finding names to paths_ignore with `devaudit configure set paths_ignore <the whole list>`, then `devaudit update` on a fix branch. A change to a workflow file always runs the gates.',
   },
   'pull-request-gates:docs-not-ignored': {
     title: 'paths_ignore leaves a documentation path out',
     why: 'A change under a documentation path that paths_ignore does not cover starts ci.yml on push, and on a pull request when docs-only skipping is on. A bare *.md pattern matches only the repository root in a GitHub path filter, so markdown in a folder needs **/*.md as well.',
     guidance: 'Add the patterns the finding names with `devaudit configure set paths_ignore <the whole list>` (it replaces the list), then run `devaudit update`.',
+  },
+  // DevAudit-Installer#1351
+  'ci-cycle': {
+    title: 'CI may take longer than it needs to',
+    why: 'Feedback on a pull request should arrive in 10 to 15 minutes. A step that cannot fail the job, the same tests run twice, one Playwright worker, or one runner shared by many workflows each add minutes to every change, and the cost is paid on every pull request and merge.',
+    guidance: 'Use the `ci-cycle-time` skill: it measures where the time goes (`scripts/ci-cycle-report.sh`), ranks the fixes by minutes saved and risk, and hands the chosen changes to `devaudit-configure` or `e2e-ci-reliability`.',
+  },
+  'ci-cycle:report-only-duplicates': {
+    title: 'The report-only E2E step repeats tests the gate already ran',
+    why: 'The report-only authenticated E2E step runs a project that the gating E2E step also runs, so those tests run twice on every pull request and merge, and the second run can never fail the job.',
+    guidance: 'Limit it to the projects the gating step does not run with `devaudit configure set report_only_e2e_projects <projects>`, or remove the step with `devaudit configure set report_only_e2e_enabled false`.',
+  },
+  'ci-cycle:playwright-workers-1': {
+    title: 'Playwright runs with one worker in CI',
+    why: 'With `workers` set to 1 the suite runs one spec file at a time. On a runner with several cores the rest sit idle; a suite that is safe to run in parallel finishes in a fraction of the time.',
+    guidance: 'Raise it one step at a time (2, then 4), running the tier twice at each step; the `e2e-ci-reliability` skill (references/worker-counts.md) covers suites that share a database.',
+  },
+  'ci-cycle:report-only-share': {
+    title: 'A report-only step is a large share of the gating job',
+    why: 'A step that cannot fail the job still holds the runner for its whole duration, on every pull request and merge. When it is over a quarter of the job it is the biggest single cost of the gate, for information only.',
+    guidance: 'Decide whether it earns its time: remove it, move it to a nightly run with an owner, or promote it to a gate. The `ci-cycle-time` skill estimates the minutes each choice saves.',
+  },
+  'ci-cycle:report-only-unreviewed': {
+    title: 'The report-only step keeps failing and nothing happens',
+    why: 'The step failed in several recent runs while the job passed. A failure that blocks nothing and that nobody reads costs the time of the step and protects nothing; defects it finds reach the integration branch unseen.',
+    guidance: 'Give its failures an owner and a deadline, or promote it to a gate once stable, or remove it with `devaudit configure set report_only_e2e_enabled false`.',
+  },
+  'ci-cycle:single-runner': {
+    title: 'One runner serves many workflows',
+    why: 'A self-hosted runner runs one job at a time. When many workflows use its label, a long regression, deploy or nightly run makes the next pull request gate wait in the queue, sometimes longer than the gate itself takes.',
+    guidance: 'Register a second runner with the label, give heavy workflows their own label, or move the nightly run to a quiet hour with `devaudit configure set scheduled_full_regression`.',
+  },
+  'ci-cycle:setup-runner-wait': {
+    title: 'Jobs wait in "Set up runner" while nothing else of this repository runs',
+    why: 'Several repositories can share one self-hosted runner host, and the host\'s job-started hook takes a host-wide lock, so a job of one repository can wait there for the jobs of the others. The wait shows as time in "Set up runner" before the first real step, not as queue time, and adding runners for this repository does not shorten it.',
+    guidance: 'The lock is a runner-host change tracked outside DevAudit (docs/self-hosted-runner-ci.md, "Job isolation"). Meanwhile the `ci-cycle-time` skill can list which light jobs (status fallback, evidence upload, release registration) could run on a GitHub-hosted runner so they stop competing for it.',
+  },
+  // DevAudit-Installer#1365
+  'portal-address': {
+    title: 'No DevAudit server address is configured',
+    why: 'From 2.0 the CI subscription check asks your DevAudit server whether the organisation has an active subscription. It finds the server in devaudit.base_url in sdlc-config.json, or the DEVAUDIT_BASE_URL secret, or the older repository variable of that name. With none of them, Quality Gates fails with "No DevAudit base URL".',
+    guidance: 'Run `devaudit doctor --fix` (it asks first), or `devaudit configure set devaudit.base_url https://devaudit.ai`; use your own server\'s address if you run one.',
+  },
+  'portal-address:no-portal-address': {
+    title: 'devaudit.base_url is not set and no DEVAUDIT_BASE_URL secret or variable exists',
+    why: 'The CI subscription check of the plan job has no address to ask, so it fails the run before any gate starts.',
+    guidance: 'Set it with `devaudit configure set devaudit.base_url https://devaudit.ai` (or `doctor --fix`), no `devaudit update` is needed because the workflows read it at run time.',
+  },
+  // DevAudit-Installer#1357
+  'release-secrets': {
+    title: 'The release publish token is missing',
+    why: 'The installer\'s release workflow publishes to the DevAudit registry with DEVAUDIT_PUBLISH_TOKEN. Without it a release stops at its first publish step.',
+    guidance: 'Ask the portal operator for the value (the portal\'s PACKAGE_PUBLISH_TOKEN) and run `gh secret set DEVAUDIT_PUBLISH_TOKEN`.',
+  },
+  'release-secrets:publish-token-missing': {
+    title: 'The release publish token is not set',
+    why: 'DEVAUDIT_PUBLISH_TOKEN is the bearer token of the portal\'s publish routes. Its value is the portal\'s PACKAGE_PUBLISH_TOKEN, which only the portal operator holds, so it cannot be issued from here.',
+    guidance: 'Ask the portal operator for the value and run `gh secret set DEVAUDIT_PUBLISH_TOKEN` (you are prompted for it).',
+  },
+  // DevAudit-Installer#1346
+  subscription: {
+    title: 'The DevAudit subscription is not active, or could not be checked',
+    why: 'DevAudit is subscription-only: while the organisation has no active paid plan (a trial counts), CI fails its subscription check and the portal refuses uploads, releases and new projects. The portal alone decides; this check reports what it says.',
+    guidance: 'Resubscribe at https://devaudit.ai/orgs (an organisation owner can), or sign in again with `devaudit auth login` if the token was rejected.',
+  },
+  'subscription:not-entitled': {
+    title: 'The organisation has no active DevAudit subscription',
+    why: 'The portal reports the organisation as not entitled (lapsed, cancelled or on the Free plan), so CI fails its subscription check and the portal refuses writes. Evidence already uploaded stays readable and exportable.',
+    guidance: 'An organisation owner resubscribes at https://devaudit.ai/orgs; run `devaudit doctor` again afterwards.',
+  },
+  'subscription:token-invalid': {
+    title: 'Your DevAudit token was rejected',
+    why: 'The subscription check needs your signed-in token, and the portal answered 401: it is invalid, expired or revoked.',
+    guidance: 'Run `devaudit auth login` and paste a new personal access token.',
+  },
+  'subscription:portal-unsupported': {
+    title: 'This portal does not support subscriptions yet',
+    why: 'The portal answered 404 for the entitlement endpoint the CLI and CI call, so it is older than this CLI expects.',
+    guidance: 'Update the portal, or contact DevAudit support.',
+  },
+  'subscription:refused': {
+    title: 'The portal refused the subscription check',
+    why: 'The portal answered with an error other than a bad token, usually because your account is not a member of the project\'s organisation.',
+    guidance: 'Check that your account belongs to the project\'s organisation, then run `devaudit doctor` again.',
+  },
+  'subscription:unreachable': {
+    title: 'The portal did not answer the subscription check',
+    why: 'The portal was unreachable or answered with a server error, so the subscription was not checked. An outage on the portal side never fails CI.',
+    guidance: 'Run `devaudit doctor` again later.',
   },
   // DevAudit-Installer#1265
   'cli-version': {

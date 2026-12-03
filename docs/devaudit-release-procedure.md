@@ -12,7 +12,7 @@ Fixes are batched into one validated release so consumers update once. Nothing i
 
 ## Prerequisites (checked once)
 
-- Each of the six packages has an npm **Trusted Publisher** (npmjs.org, package settings, Publishing access, GitHub Actions) pointing at this repository and `release.yml`. Publishing uses OIDC; no `NPM_TOKEN` exists or is needed. npm allows one Trusted Publisher per package, bound to one workflow file, which is why the `core` prerelease job (below) lives in `release.yml` too. `@metasession.co/devaudit-core` must exist on npm with its Trusted Publisher before its first prerelease or release (owner action O1 of DevAudit-Installer#1116); if npm only allows a Trusted Publisher on an existing package, the maintainer publishes the first `core` version by hand.
+- The release publishes to the DevAudit npm registry (`https://devaudit.ai/api/npm/`), never to public npm (DevAudit-Installer#1346). One repository secret is required: `DEVAUDIT_PUBLISH_TOKEN` (the bearer token of the DevAudit publish routes; it can write, not read; its value is held by whoever runs the DevAudit server). One is optional: `DEVAUDIT_RELEASE_READ_KEY` (a read-only API key of any DevAudit project in an organisation with an active subscription): when it is set, `release.yml` reads each package back from the registry after publishing and stops if one cannot be read; when it is not, those steps are skipped with a notice and the independent check in Phase 4 step 5 (`npm view` after `devaudit auth login`) is what confirms the release. `release.yml` runs `scripts/publish-to-portal.sh <package-dir>` per package (a tarball over 9 MB is refused; HTTP 409 means the version is already published and counts as done) and, after the packages, `scripts/publish-public-docs.sh` (the allowlist `docs/public-docs.txt`, served at `https://devaudit.ai/docs/<path>`). The `core` prerelease job below lives in `release.yml` too. There is no `NPM_TOKEN`, no OIDC and no `--provenance`: npm provenance needs public npm.
 - You can push tags.
 - The `INSTALLER_DISPATCH_TOKEN` repository secret is set (devaudit-installer#613). Without it the back-merge automation's pull request sits at `action_required` until each pending run is approved by hand.
 - `jq`, `gh` (authenticated), `node` >= 22, `python3` with PyYAML.
@@ -41,16 +41,16 @@ The DevAudit web application (`metasession-dev/devaudit`) builds on `@metasessio
 gh workflow run release.yml --ref develop -f mode=core-prerelease
 ```
 
-- It publishes `@metasession.co/devaudit-core@<cli version>-next.<7-character commit sha>` on the npm **`next`** tag. It refuses to run from any branch except `develop`.
+- It publishes `@metasession.co/devaudit-core@<cli version>-next.<7-character commit sha>` to the DevAudit registry; the registry gives a prerelease the **`next`** tag. It refuses to run from any branch except `develop`.
 - It publishes nothing else: no other package, no `latest` tag, no git tag, no GitHub release, nothing on `main`. It is not a release.
 - The web application pins that exact version and moves to the final version when the installer releases.
-- It needs owner action O1 first (the package exists on npm, with its Trusted Publisher pointing at this repository and `release.yml`).
+- It needs the two secrets above.
 - A tag push, or a manual run with the default `mode=release` and a `version`, behaves as before.
 
 ## Phase 1: Prepare
 
 1. **Branch** `chore/<issue#>-release-<version>` from `develop`.
-2. **Check the registry.** If the version in `cli/package.json` is already on npm, a bump is required. Suggest the next patch and ask the maintainer to confirm the target version; never choose a minor or major bump unilaterally.
+2. **Check the registry.** If the version in `cli/package.json` is already on the DevAudit registry (you are signed in: `devaudit auth login`), a bump is required. Suggest the next patch and ask the maintainer to confirm the target version; never choose a minor or major bump unilaterally.
    ```bash
    CURRENT=$(jq -r .version cli/package.json)
    npm view @metasession.co/devaudit-cli version 2>/dev/null || echo NOT_PUBLISHED
@@ -94,7 +94,7 @@ scripts/release-validation.sh all
 | Docs-only | `layer1` + the Phase 4 checks |
 | Hotfix from `main` | `layer1`, `layer2b` and at least one consumer, with the reason recorded on the pull request, + the Phase 4 checks |
 
-**Required** (only this procedure provides it): release validation including consumers. **Advisory only:** `Test (windows-latest)` (see Phase 3), and a manual pass against a live deployment, needed only when the release changes a contract with a deployed counterpart (`contracts/evidence-types.json`, close-out or deferral behaviour).
+**Required** (only this procedure provides it): release validation including consumers. **Advisory only:** a manual pass against a live deployment, needed only when the release changes a contract with a deployed counterpart (`contracts/evidence-types.json`, close-out or deferral behaviour).
 
 **Do not re-run CI locally.** There is no local "build all packages" or `npm test` step in this procedure: CI already runs them. The check that tests the tagged commit itself is in Phase 4 (every run on the `push` to `main` for the exact SHA is green).
 
@@ -105,7 +105,7 @@ scripts/release-validation.sh all
 
 1. **Dependency and security step.** List open Dependabot alerts and classify each as runtime or dev from the six packages' `dependencies`; run `npm audit --omit=dev` in each package. Decide on any open Dependabot pull request that targets `main` **before** tagging: a security-update pull request always targets the default branch, so it needs retargeting to `develop` or a fix pull request into `develop`.
 2. **Open `develop` to `main` as a draft** (`Release <version>`). Mark it ready (`gh pr ready <n>`) only when the validation counts (Phase 2) are in the body.
-3. **CI policy on the release pull request.** Required: `CLI CI` on Ubuntu and macOS, `Template Lint`, the consumer-names check, `Enforce GitFlow`, and `Package contents`. `Test (windows-latest)` is **not** a required check and can flake (#1089): rerun it once, record that you did, and never let it block alone; any failure that is not a timeout still blocks. Branch protection on `main` cannot be read with a normal token, so the maintainer confirms which checks are required before the first release of the day.
+3. **CI policy on the release pull request.** Required: `Test (linux / node 22)`, `Semgrep`, `Template Lint`, the consumer-names check, `Enforce GitFlow`, and `Package contents`. The macOS and Windows legs (`Test (macos-latest / node 22)`, `Test (windows-latest / node 22)`) run only on a pull request into `main`, a push to `main` and a manual dispatch (#1346 WP5), so the release pull request is the first place they run. **Both must be green on the release pull request before you tag.** They are not branch-protection checks, so check them yourself with `gh pr checks <n>`. Windows can flake on a timeout (#1089): rerun it once and record that you did; any other failure blocks. Branch protection on `main` cannot be read with a normal token, so the maintainer confirms which checks are required (`Test (linux / node 22)`, `enforce-gitflow`, `Semgrep`) before the first release of the day.
 4. **Merge with a merge commit** (never squash or rebase) once the required checks are green on the current head.
 
 - **Not onboarded:** as above.
@@ -114,7 +114,7 @@ scripts/release-validation.sh all
 ## Phase 4: Publish
 
 1. **Confirm the version** with the maintainer.
-2. **Check the tagged commit itself.** Every workflow run on the `push` to `main` for the exact SHA you will tag must be green (Windows excepted per Phase 3):
+2. **Check the tagged commit itself.** Every workflow run on the `push` to `main` for the exact SHA you will tag must be green:
    ```bash
    git fetch origin --tags
    SHA=$(git rev-parse origin/main)
@@ -138,9 +138,9 @@ scripts/release-validation.sh all
    gh release view "v$VERSION"
    ```
    Then a clean install of the published CLI into a temporary directory, deleted afterwards: `npx @metasession.co/devaudit-cli@$VERSION --version` and `--help`.
-6. **On a verify timeout** (`Verify ... is publicly installable` failed): npm can show a version's metadata minutes before its tarball URL answers, and `release.yml` waits up to 10 minutes per package. Check the tarball URL (`npm view <pkg>@<version> dist.tarball`), then **re-run the failed job** (`gh run rerun <run-id> --failed`). The workflow is resumable: each publish step checks `npm view` and skips a package that is already published, so the re-run finishes the release without republishing. **Never bump the version** to get past a verify timeout.
+6. **On a verify timeout** (`Verify ... is installable from the DevAudit registry` failed): the registry can show a version's metadata minutes before its tarball URL answers, and `release.yml` waits up to 10 minutes per package. Check the tarball URL (`npm view <pkg>@<version> dist.tarball`), then **re-run the failed job** (`gh run rerun <run-id> --failed`). The workflow is resumable: the publish route answers 409 for a version that exists and `publish-to-portal.sh` counts that as done, so the re-run finishes the release without republishing. **Never bump the version** to get past a verify timeout.
 
-Common failures: a 403 or 404 on `npm publish` means the package's Trusted Publisher is missing or does not match this repository and workflow file exactly, or the runner's npm is older than 11.5.1; a 409 means the version already exists (npm versions are immutable: fix forward with a new patch version); a `tsup` or `bundle-templates` failure is a build problem the pull request's CI should have caught.
+Common failures: a 401 from `publish-to-portal.sh` means `DEVAUDIT_PUBLISH_TOKEN` is wrong, and a 503 that the DevAudit server has no publish token configured; a 413 means a tarball over 9 MB; a 400 means the manifest disagrees with the name or version; a 409 is not a failure (the version already exists: registry versions are immutable, fix forward with a new patch version); a verify step that cannot read the registry (only when `DEVAUDIT_RELEASE_READ_KEY` is set) means that key is revoked, or its organisation has no active subscription; a `tsup` or `bundle-templates` failure is a build problem the pull request's CI should have caught.
 
 - **Not onboarded:** as above.
 - **Onboarded:** tagging and `release.yml` are unchanged. The post-publish checks (step 5) become the npm-package host adapter's production smoke (planned in [`devaudit-on-devaudit-onboarding.md`](./devaudit-on-devaudit-onboarding.md) Phase 2): **one** implementation, shared by both states, not a second copy. Until that adapter exists, run step 5 as written.
@@ -149,7 +149,7 @@ Common failures: a 403 or 404 on `npm publish` means the package's Trusted Publi
 
 1. **Close the tracking issues by hand.** `Closes #N` does not fire on a merge into `develop`.
 2. **Workflow fixes that live on `main` only** take effect after the release (for example the auto-merge verifier, #1065): confirm auto-merge works on the next pull request.
-3. **Tell consumers:** they update with `npx @metasession.co/devaudit-cli update`. Note which consumers will see `.devaudit-new` conflicts (from the validation run's WARNs) in the release notes.
+3. **Tell consumers:** they sign in (`devaudit auth login`) and update with `npx @metasession.co/devaudit-cli update`. Note which consumers will see `.devaudit-new` conflicts (from the validation run's WARNs) in the release notes.
 
 - **Not onboarded:** open the back-merge **by hand**; no pull request is opened automatically after a normal `develop` to `main` release (the Hotfix Back-Merge workflow runs and opens nothing). From `main` into `develop`:
   ```bash
@@ -178,7 +178,7 @@ Before Phase 3 of the first release in the onboarded state, check and stop with 
 - `gh pr edit` fails on this repository with a deprecated "Projects (classic)" GraphQL error. Update a pull request body with `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@file`. `gh pr create` and `gh pr ready` work.
 - Plugin packages have no `node_modules` in a fresh worktree: link them from the main checkout for local builds, and remove the links afterwards.
 - Restore `cli/package-lock.json` (and the other lockfiles) after any build or test run; `release-validation.sh layer1` does it for you and says so.
-- Windows: `Test (windows-latest)` shows `UNSTABLE` on a pull request into `develop` and showed `BLOCKED` on the promotion pull request while it was red. See Phase 3 for when a red Windows job may be accepted.
+- macOS and Windows: their jobs do not run on a pull request into `develop`, so a red one first appears on the promotion pull request. See Phase 3: both must be green before the tag, and a Windows timeout may be rerun once.
 
 ## Common failure modes
 

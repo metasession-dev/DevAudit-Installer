@@ -19,6 +19,18 @@ export interface DevAuditProject {
   readonly repo_url?: string | null;
 }
 
+/** DevAudit-Installer#1346 — the answer of `GET /api/entitlement`: whether an organisation may use the SDLC. */
+export interface Entitlement {
+  readonly organisationId: string;
+  readonly organisationSlug: string;
+  readonly planId: string;
+  readonly entitled: boolean;
+  /** ISO timestamp while a trial runs, else null or absent. */
+  readonly trialEndsAt?: string | null;
+  /** The sentence to show a person when `entitled` is false; the portal writes it. */
+  readonly message?: string;
+}
+
 export interface ApiKeyIssued {
   readonly id: string;
   readonly name: string;
@@ -106,6 +118,13 @@ export class DevAuditClient {
   async createProject(slug: string, name: string, repoUrl?: string): Promise<DevAuditProject> {
     const res = await this.request('POST', '/api/projects', { slug, name, ...(repoUrl ? { repo_url: repoUrl } : {}) });
     return (await res.json()) as DevAuditProject;
+  }
+
+  /** `GET /api/entitlement`: names exactly one of an organisation (id or slug) or a project (slug). Throws `DevAuditApiError` on any non-200. */
+  async getEntitlement(params: { readonly org: string } | { readonly project: string }): Promise<Entitlement> {
+    const query = 'org' in params ? `org=${encodeURIComponent(params.org)}` : `project=${encodeURIComponent(params.project)}`;
+    const res = await this.request('GET', `/api/entitlement?${query}`);
+    return (await res.json()) as Entitlement;
   }
 
   async listApiKeys(projectId: string): Promise<readonly ApiKeySummary[]> {

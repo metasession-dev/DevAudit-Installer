@@ -1,0 +1,7 @@
+docs/what-you-get.md
+docs/onboarding.md
+docs/change-workflows.md
+docs/presets.md
+docs/framework-registry.md
+cli/CHANGELOG.md
+LICENSE

@@ -1,5 +1,7 @@
 # DevAudit Delivery runs
 
+> **Parked.** The DevAudit portal no longer starts delivery runs (`DELIVERY_AGENT_RUNS_ENABLED` is off, devaudit#1016). A customer submits a feature request in the portal, Metasession triages it, and an engineer implements it in their own Claude Code session under the usual SDLC; the customer signs off UAT through the release approval. The installer side below still ships and still works, so a repository already set up keeps its workflow, but nothing dispatches it. Do not set up new repositories with `--delivery`.
+
 A **delivery run** is one GitHub issue implemented by an agent with no person in the loop, up to the point where a person must approve. The DevAudit portal starts it; the repository's own workflow runs it; the usual gates and a human approval decide whether it ships. This page is the installer's side of that contract: the workflow, the headless rules of the `sdlc-implementer` skill, the events the agent sends, and the identity it works under. The portal side (spec intake, run orchestration, the events route) is specified in `metasession-dev/devaudit`.
 
 Delivery is an opt-in. A repository that does not run `devaudit install --delivery` (or `devaudit configure set delivery.enabled true`) has none of this: no workflow, no prompt file, no extra key, no extra doctor check.

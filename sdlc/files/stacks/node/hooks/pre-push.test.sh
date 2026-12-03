@@ -199,6 +199,52 @@ GOT=$(cd "$REPO" && check_phase5_rtm "${DRAFT_SHA}..${RELEASE_SHA}")
 assert_eq "flipping a row to RELEASED IS Phase-5" "yes" "$GOT"
 
 echo ""
+echo "=== pre-push run_typecheck() tests (devaudit-installer#1370) ==="
+
+RUN_TYPECHECK_SRC=$(sed -n '/^run_typecheck() {/,/^}/p' "$HOOK")
+if [ -z "$RUN_TYPECHECK_SRC" ]; then
+  echo "FATAL: could not extract run_typecheck() from $HOOK" >&2
+  exit 2
+fi
+eval "$RUN_TYPECHECK_SRC"
+
+# A fake `npx` first on PATH records its arguments, and exits with $FAKE_NPX_EXIT.
+FAKEBIN="$WORK/fakebin"
+mkdir -p "$FAKEBIN"
+cat > "$FAKEBIN/npx" <<'FAKE'
+#!/bin/sh
+echo "$@" >> "$FAKE_NPX_LOG"
+exit "${FAKE_NPX_EXIT:-0}"
+FAKE
+chmod +x "$FAKEBIN/npx"
+export FAKE_NPX_LOG="$WORK/npx.log"
+
+# --- no tsconfig.json: skipped with one line, tsc never run, success ---
+TSREPO="$WORK/ts-none"
+mkdir -p "$TSREPO"
+: > "$FAKE_NPX_LOG"
+GOT_RC=0
+GOT=$(cd "$TSREPO" && PATH="$FAKEBIN:$PATH" run_typecheck 2>&1) || GOT_RC=$?
+assert_eq "no tsconfig.json -> returns 0" "0" "$GOT_RC"
+assert_eq "no tsconfig.json -> says it skipped" "Pre-push: no tsconfig.json, skipping the TypeScript check (add one to turn it on)." "$GOT"
+assert_eq "no tsconfig.json -> tsc never runs" "" "$(cat "$FAKE_NPX_LOG")"
+
+# --- tsconfig.json present: tsc --noEmit runs and its exit code decides ---
+TSREPO="$WORK/ts-some"
+mkdir -p "$TSREPO"
+echo '{}' > "$TSREPO/tsconfig.json"
+: > "$FAKE_NPX_LOG"
+GOT_RC=0
+(cd "$TSREPO" && PATH="$FAKEBIN:$PATH" FAKE_NPX_EXIT=0 run_typecheck >/dev/null 2>&1) || GOT_RC=$?
+assert_eq "tsconfig.json + tsc passes -> returns 0" "0" "$GOT_RC"
+assert_eq "tsconfig.json -> runs tsc --noEmit" "tsc --noEmit" "$(cat "$FAKE_NPX_LOG")"
+GOT_RC=0
+GOT=$(cd "$TSREPO" && PATH="$FAKEBIN:$PATH" FAKE_NPX_EXIT=1 run_typecheck 2>&1) || GOT_RC=$?
+assert_eq "tsconfig.json + tsc fails -> returns 1" "1" "$GOT_RC"
+case "$GOT" in *"ERROR: TypeScript check failed."*) GOT="message" ;; *) GOT="no message" ;; esac
+assert_eq "tsc failure -> names the error" "message" "$GOT"
+
+echo ""
 echo "PASS=$PASS FAIL=$FAIL"
 if [ "$FAIL" -gt 0 ]; then
   exit 1

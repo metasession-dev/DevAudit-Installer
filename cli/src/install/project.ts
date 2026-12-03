@@ -1,4 +1,5 @@
-import { DevAuditClient } from '../lib/devaudit-api.js';
+import { DevAuditApiError, DevAuditClient } from '../lib/devaudit-api.js';
+import { portalRefusal } from './entitlement.js';
 import { NO_REMOTE_MESSAGE, repoUrlFromRemote } from '../lib/repo-url.js';
 import type { InstallContext, InstallPlan, StepResult } from './types.js';
 
@@ -29,7 +30,16 @@ export async function findOrCreateProject(
   if (!repoUrl) {
     return { step: '5/12 Find or create DevAudit project', status: 'fail', message: `cannot create project '${plan.projectSlug}': ${NO_REMOTE_MESSAGE}` };
   }
-  const created = await client.createProject(plan.projectSlug, plan.projectSlug, repoUrl);
+  // DevAudit-Installer#1346: the portal refuses a project for an organisation without a subscription (or at its plan
+  // limit) with 402, and for a person who does not own the organisation with 403. This step runs before the config
+  // file is written, so the install stops with the portal's message and nothing has been changed in the repository.
+  let created;
+  try {
+    created = await client.createProject(plan.projectSlug, plan.projectSlug, repoUrl);
+  } catch (err) {
+    if (err instanceof DevAuditApiError && (err.status === 402 || err.status === 403)) throw new Error(portalRefusal(err));
+    throw err;
+  }
   plan.projectId = created.id;
   return {
     step: '5/12 Find or create DevAudit project',

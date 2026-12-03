@@ -1,6 +1,6 @@
 {
   "name": "@metasession.co/devaudit-plugin-prisma",
-  "version": "1.16.0",
+  "version": "2.0.0",
   "description": "Prisma migration deploy hooks + status commands for DevAudit-onboarded node consumers.",
   "type": "module",
   "main": "./dist/plugin.js",
@@ -49,14 +49,14 @@
     ]
   },
   "publishConfig": {
-    "access": "public"
+    "registry": "https://devaudit.ai/api/npm/"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/metasession-dev/DevAudit-Installer",
     "directory": "plugins/devaudit-plugin-prisma"
   },
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN LICENSE",
   "overrides": {
     "esbuild": "^0.28.1"
   }

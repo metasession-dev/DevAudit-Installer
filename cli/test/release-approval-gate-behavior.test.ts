@@ -205,19 +205,29 @@ describe('generated Release Approval Gate, run against a mock portal (#941)', ()
     expect(r.output).toContain('Derived release prefix from git history: REQ-777');
   }, 90_000);
 
-  it('passes in bootstrap mode when the API key is not set yet', async () => {
+  // DevAudit-Installer#1346 D3: there is no bootstrap pass any more.
+  it('fails when the API key is not set', async () => {
     setRelease('draft');
     const r = await runGate({ apiKey: '' });
-    expect(r.exitCode).toBe(0);
-    expect(r.bootstrap).toBe(true);
+    expect(r.exitCode).not.toBe(0);
+    expect(r.output).toContain("The DevAudit API key secret is not set, so the release approval cannot be checked. Run 'devaudit install' or set the secret.");
+    expect(r.bootstrap).toBe(false);
   }, 90_000);
 
-  it('passes in bootstrap mode when the project does not exist in the portal yet', async () => {
+  it('fails when the project does not exist in the portal', async () => {
     portal = { projectStatus: 404, resolveStatus: 404, release: null };
     const r = await runGate({ apiKey: 'fixture-key' });
-    expect(r.exitCode).toBe(0);
-    expect(r.bootstrap).toBe(true);
+    expect(r.exitCode).not.toBe(0);
+    expect(r.output).toContain("has no project");
+    expect(r.output).toContain("Run 'devaudit install' to create it.");
+    expect(r.bootstrap).toBe(false);
   }, 90_000);
+
+  it('the rendered workflow has no bootstrap mode', async () => {
+    const template = await fs.readFile(join(INSTALLER_ROOT, 'sdlc', 'files', 'ci', 'check-release-approval.yml.template'), 'utf-8');
+    expect(template.toLowerCase()).not.toContain('bootstrap mode');
+    expect(template).not.toContain('BOOTSTRAP_MODE');
+  });
 
   it('fails closed when the project endpoint 404s but releases/resolve says the project exists', async () => {
     portal = { projectStatus: 404, resolveStatus: 200, release: null };

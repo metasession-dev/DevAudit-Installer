@@ -1,34 +1,47 @@
 import type { Remediation } from '@metasession.co/devaudit-core';
 import type { CheckResult, Finding } from '../lib/doctor-types.js';
 import { CLI_VERSION } from '../lib/version.js';
+import { resolveToken } from '../lib/auth.js';
 
 /**
  * DevAudit-Installer#1265 — `cli-version`: a stale global install passes `doctor` and quietly syncs
  * outdated templates on `update`. This check reads the latest published `@metasession.co/devaudit-cli`
- * from the npm registry with a short timeout and compares it with the running CLI and with the
- * project's `devaudit_synced_version`. Non-gating: a CLI or a sync that is behind is a finding with
- * the fix, never a failure. Offline, slow, an unreadable answer, or `DEVAUDIT_SKIP_VERSION_CHECK=1`
- * means skipped, with no finding and no failure. It adds at most the timeout to a doctor run.
+ * with a short timeout and compares it with the running CLI and with the project's
+ * `devaudit_synced_version`. Non-gating: a CLI or a sync that is behind is a finding with
+ * the fix, never a failure. Offline, slow, an unreadable answer, no sign-in, or
+ * `DEVAUDIT_SKIP_VERSION_CHECK=1` means skipped, with no finding and no failure. It adds at most the
+ * timeout to a doctor run.
+ *
+ * DevAudit-Installer#1346: from 2.0.0 the packages are published to the DevAudit registry
+ * (`<base url>/api/npm/`), not to public npm (which stops at 1.16.0), and reading it needs the signed-in
+ * token (`devaudit auth login`). Without a token the check says so and skips.
  */
 
-export const LATEST_URL = 'https://registry.npmjs.org/@metasession.co%2Fdevaudit-cli/latest';
 export const VERSION_CHECK_TIMEOUT_MS = 3000;
+/** The packument of the CLI on a DevAudit server (`dist-tags.latest` is the newest release; a prerelease is `next`). */
+export const packumentUrl = (baseUrl: string): string => `${baseUrl.replace(/\/+$/, '')}/api/npm/@metasession.co/devaudit-cli`;
+const DEFAULT_BASE_URL = 'https://devaudit.ai';
 
 export interface CliVersionDeps {
   /** Test seam: the latest published version, or null when it cannot be read. */
   readonly fetchLatest?: () => Promise<string | null>;
+  /** Test seam: the signed-in token and its server (default `resolveToken()`), or null when not signed in. */
+  readonly auth?: () => Promise<{ readonly token: string; readonly baseUrl: string } | null>;
   /** Test seam: the running CLI's version. */
   readonly cliVersion?: string;
   readonly env?: NodeJS.ProcessEnv;
 }
 
-/** The latest published version from the npm registry; null on any failure or timeout. */
-export async function fetchLatestCliVersion(fetchImpl: typeof fetch = fetch): Promise<string | null> {
+/** The latest published version from a DevAudit registry (`dist-tags.latest`); null on any failure, refusal or timeout. */
+export async function fetchLatestCliVersion(auth: { readonly token: string; readonly baseUrl: string }, fetchImpl: typeof fetch = fetch): Promise<string | null> {
   try {
-    const res = await fetchImpl(LATEST_URL, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(VERSION_CHECK_TIMEOUT_MS) });
+    const res = await fetchImpl(packumentUrl(auth.baseUrl), {
+      headers: { accept: 'application/json', authorization: `Bearer ${auth.token}` },
+      signal: AbortSignal.timeout(VERSION_CHECK_TIMEOUT_MS),
+    });
     if (!res.ok) return null;
-    const body = (await res.json()) as { version?: unknown };
-    return typeof body.version === 'string' && parseVersion(body.version) !== null ? body.version : null;
+    const latest = ((await res.json()) as { 'dist-tags'?: { latest?: unknown } })['dist-tags']?.latest;
+    return typeof latest === 'string' && parseVersion(latest) !== null ? latest : null;
   } catch {
     return null;
   }
@@ -84,9 +97,20 @@ export async function cliVersionCheck(consumer: { readonly cfg: Record<string, u
   if (env['DEVAUDIT_SKIP_VERSION_CHECK'] === '1') {
     return { name, ok: true, detail: 'skipped (DEVAUDIT_SKIP_VERSION_CHECK is set)', suspectedOrigin: 'unknown' };
   }
-  const latest = await (deps.fetchLatest ?? (() => fetchLatestCliVersion()))();
+  let latest: string | null;
+  if (deps.fetchLatest) {
+    latest = await deps.fetchLatest();
+  } else {
+    const auth = await (deps.auth ?? resolveToken)().catch(() => null);
+    if (auth === null) {
+      return { name, ok: true, detail: 'skipped (sign in with `devaudit auth login` to check for a newer version: the DevAudit registry needs your token)', suspectedOrigin: 'unknown' };
+    }
+    const devaudit = consumer?.cfg['devaudit'] as { base_url?: unknown } | null | undefined;
+    const configured = typeof devaudit?.base_url === 'string' && devaudit.base_url !== '' ? devaudit.base_url : null;
+    latest = await fetchLatestCliVersion({ token: auth.token, baseUrl: configured ?? auth.baseUrl ?? DEFAULT_BASE_URL });
+  }
   if (latest === null) {
-    return { name, ok: true, detail: 'skipped (the npm registry could not be read: offline, slow, or an unexpected answer)', suspectedOrigin: 'unknown' };
+    return { name, ok: true, detail: 'skipped (the DevAudit registry could not be read: offline, slow, a refused token or lapsed subscription, or an unexpected answer)', suspectedOrigin: 'unknown' };
   }
   const running = deps.cliVersion ?? CLI_VERSION;
   const synced = typeof consumer?.cfg['devaudit_synced_version'] === 'string' ? (consumer.cfg['devaudit_synced_version'] as string) : null;

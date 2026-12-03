@@ -6,6 +6,8 @@ You're the second (or nth) developer joining a project that's already been DevAu
 
 ## TL;DR — the five commands
 
+> Sign in first (`devaudit auth login`, or the two `npm config` lines in [Getting the CLI](https://devaudit.ai/docs/onboarding.md#getting-the-cli-sign-in-to-the-devaudit-registry) the first time) so npm can reach the DevAudit registry.
+
 ```bash
 npm install -g @metasession.co/devaudit-cli            # one-time, all projects
 # Issue a personal PAT at https://devaudit.ai/settings/tokens
@@ -57,13 +59,13 @@ devaudit --version   # ≥ 0.1.23 — earlier versions don't have the dev-mode s
 
 #### Checking for updates
 
-The CLI is distributed via **npm** — not GitHub releases. To check your current version against the latest published on npm:
+From 2.0 the CLI is served by the DevAudit registry, not public npm or GitHub releases; sign in once per machine ([Getting the CLI](https://devaudit.ai/docs/onboarding.md#getting-the-cli-sign-in-to-the-devaudit-registry)). To check your current version against the latest:
 
 ```bash
 # Your installed version:
 devaudit --version
 
-# Latest version on npm:
+# Latest version (from the DevAudit registry once signed in):
 npm view @metasession.co/devaudit-cli version
 
 # All published versions (if you need to pin to a specific one):
@@ -77,7 +79,7 @@ npm install -g @metasession.co/devaudit-cli@latest
 devaudit --version   # confirm the bump
 ```
 
-The `npx @metasession.co/devaudit-cli@latest` invocation always pulls the latest npm version on first run — no global install needed. Use this for CI or one-off commands to guarantee you're on the current release.
+The `npx @metasession.co/devaudit-cli@latest` invocation always pulls the latest version on first run — no global install needed. Use this for CI or one-off commands to guarantee you're on the current release.
 
 ### 2. Issue + paste a personal access token
 
@@ -214,4 +216,4 @@ The framework's per-stage walkthrough is in `SDLC/implementing-an-sdlc-issue.md`
 > Implement issue #N under the SDLC.
 ```
 
-For the operator-side onboarding flow (your reference if you ever become the operator on a new project), see [`docs/onboarding.md`](https://github.com/metasession-dev/DevAudit-Installer/blob/main/docs/onboarding.md) in DevAudit-Installer.
+For the operator-side onboarding flow (your reference if you ever become the operator on a new project), see [`docs/onboarding.md`](https://devaudit.ai/docs/onboarding.md) in DevAudit-Installer.

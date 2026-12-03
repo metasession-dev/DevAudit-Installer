@@ -59,6 +59,8 @@ You will need:
 - Your project slug (the name registered on the DevAudit portal)
 - Your stack (e.g. `node`, `python`) and host (e.g. `railway`, `vercel`)
 
+> Sign in first (`devaudit auth login`, or the two `npm config` lines in [Getting the CLI](https://devaudit.ai/docs/onboarding.md#getting-the-cli-sign-in-to-the-devaudit-registry) the first time) so npm can reach the DevAudit registry.
+
 ```bash
 DEVAUDIT_USER_TOKEN=your_token_here npx @metasession.co/devaudit-cli install --yes
 ```
@@ -189,7 +191,7 @@ The skill will:
 
 - **`npx` prompts to install the package** — this is normal on first run. Answer `y` to proceed. The package is `@metasession.co/devaudit-cli`.
 - **Install fails with 401/403** — `DEVAUDIT_USER_TOKEN` is missing, expired, or wrong. Get a new token from the DevAudit portal `/settings/api-keys`.
-- **Update reports a sync conflict** — a managed file's on-disk content no longer matches what `devaudit update` last wrote (a hand-edit, or a pre-existing file at that path). Devaudit-installer#930: the local file is left untouched, the fresh template content is written to `<path>.devaudit-new` next to it, and the conflict is listed in the sync's summary and in `devaudit doctor`'s `sync-conflicts` check. Resolve it: `mv <path>.devaudit-new <path>` to take upstream, or move your change into a `.devaudit-patches/` patch or an `sdlc-config.json` key first, then take upstream the same way. Review every conflict in the same PR that adopts the update, following the process in [sync-conflict-review.md](https://github.com/metasession-dev/DevAudit-Installer/blob/main/docs/sync-conflict-review.md) (list → diff → classify → act → verify → record the outcome per path in the PR description).
+- **Update reports a sync conflict** — a managed file's on-disk content no longer matches what `devaudit update` last wrote (a hand-edit, or a pre-existing file at that path). Devaudit-installer#930: the local file is left untouched, the fresh template content is written to `<path>.devaudit-new` next to it, and the conflict is listed in the sync's summary and in `devaudit doctor`'s `sync-conflicts` check. Resolve it: `mv <path>.devaudit-new <path>` to take upstream, or move your change into a `.devaudit-patches/` patch or an `sdlc-config.json` key first, then take upstream the same way. Review every conflict in the same PR that adopts the update, following the process in sync-conflict-review.md (list → diff → classify → act → verify → record the outcome per path in the PR description).
 - **`SDLC/bin/devaudit-sdlc.cjs` missing after update** — the sync section 2h failed. Check that the CLI version you're using is >= 0.3.2 (the version that added the engine sync).
 - **Postinstall script not added** — ensure you're using CLI >= 0.3.3. If a `postinstall` script already exists (and doesn't mention `playwright install`), it won't be overwritten — a warning is logged instead. Add `playwright install chromium` manually if needed.
 - **Pre-push hook blocks pushes** — the hook checks for `.sdlc-implementer-invoked`. Run `node SDLC/bin/devaudit-sdlc.cjs --phase=issue` before committing to write the sentinel.

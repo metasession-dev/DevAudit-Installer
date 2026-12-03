@@ -42,7 +42,7 @@ has "$PROC" ".devaudit/sync-manifest.json" && has "$PROC" ".github/workflows/che
   && ok "states the onboarded test once" || no "states the onboarded test"
 
 # 5. no portal step in the not-onboarded state: "portal" appears only on Onboarded lines
-bad="$(grep -n -i 'portal' "$PROC" | grep -v 'Onboarded:\*\*' || true)"
+bad="$(sed 's/publish-to-portal\.sh//g' "$PROC" | grep -n -i 'portal' | grep -v 'Onboarded:\*\*' || true)"  # the script's file name is not a portal step (#1346)
 if [ -z "$bad" ]; then ok "'portal' appears only on Onboarded lines"; else no "'portal' outside an Onboarded line: $bad"; fi
 
 # 6. no local "build all" or "npm test" step; the tagged commit's own runs are checked instead

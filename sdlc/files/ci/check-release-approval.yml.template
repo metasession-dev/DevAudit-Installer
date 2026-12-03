@@ -108,15 +108,11 @@ jobs:
             echo "::error::No DevAudit base URL configured. Set devaudit.base_url in sdlc-config.json."
             exit 1
           fi
-          # Bootstrap mode (#301): the first PR introducing the SDLC framework
-          # can't pass the gate that the framework introduces. If the API key
-          # secret isn't set yet, fall through with a notice — gate passes,
-          # enforcement kicks in once the secret is configured AND the project
-          # is auto-created by the first compliance-evidence.yml run.
+          # No bootstrap pass (DevAudit-Installer#1346 D3): `devaudit install` creates the project and sets the secret,
+          # so a missing key means DevAudit is not set up and the approval cannot be checked.
           if [ -z "${DEVAUDIT_API_KEY}" ]; then
-            echo "::notice::DEVAUDIT_API_KEY not set — bootstrap mode. Gate passes. Configure the secret after the first compliance-evidence.yml run initialises ${PROJECT_SLUG} in DevAudit; enforcement starts on the next PR after that."
-            echo "BOOTSTRAP_MODE=true" >> "$GITHUB_ENV"
-            exit 0
+            echo "::error::The DevAudit API key secret is not set, so the release approval cannot be checked. Run 'devaudit install' or set the secret."
+            exit 1
           fi
           # Pre-flight: confirm destination is reachable. Catches dead aliases / wrong hosts early.
           CODE=$(curl -s -o /dev/null -w "%{http_code}" -m 10 -I "${BASE%/}/" || echo "000")
@@ -161,9 +157,8 @@ jobs:
                   exit 1
                   ;;
                 404)
-                  echo "::warning::DevAudit project '${PROJECT_SLUG}' does not exist yet (HTTP 404 from both /api/ci/projects and /api/ci/releases/resolve) — bootstrap mode. Gate passes. The project will be auto-created by the first compliance-evidence.yml run; enforcement kicks in on the next PR after that."
-                  echo "BOOTSTRAP_MODE=true" >> "$GITHUB_ENV"
-                  exit 0
+                  echo "::error::DevAudit has no project '${PROJECT_SLUG}'. Run 'devaudit install' to create it."
+                  exit 1
                   ;;
                 401|403)
                   echo "::error::DevAudit returned HTTP ${CROSS_CODE} for releases/resolve on project '${PROJECT_SLUG}' (cross-check after the projects endpoint 404'd) — API key is invalid or lacks access. Verify DEVAUDIT_API_KEY belongs to the right project."
@@ -184,7 +179,6 @@ jobs:
               exit 1
               ;;
           esac
-          echo "BOOTSTRAP_MODE=false" >> "$GITHUB_ENV"
           # Strip trailing slash so we don't double-up later.
           echo "BASE=${BASE%/}" >> "$GITHUB_ENV"
           # Export for upload-evidence.sh / any other tool that reads $DEVAUDIT_BASE_URL directly.
@@ -192,7 +186,7 @@ jobs:
 
       - name: Resolve current release
         id: release
-        if: env.BOOTSTRAP_MODE != 'true' && steps.standalone.outputs.standalone != 'true'
+        if: steps.standalone.outputs.standalone != 'true'
         run: |
           # devaudit#283 — repository_dispatch('release-approved') events
           # carry the release version in client_payload. Use it directly
@@ -242,7 +236,7 @@ jobs:
           echo "Release ${VERSION} status: ${STATUS}"
 
       - name: Link PR to release
-        if: env.BOOTSTRAP_MODE != 'true' && steps.standalone.outputs.standalone != 'true' && github.event_name == 'pull_request'
+        if: steps.standalone.outputs.standalone != 'true' && github.event_name == 'pull_request'
         run: |
           RELEASE_ID="${{ steps.release.outputs.release_id }}"
           PR_URL="${{ github.event.pull_request.html_url }}"
@@ -258,7 +252,7 @@ jobs:
           echo "Linked PR #${PR_NUMBER} to release ${RELEASE_ID}"
 
       - name: Post release link on PR
-        if: env.BOOTSTRAP_MODE != 'true' && steps.standalone.outputs.standalone != 'true' && github.event_name == 'pull_request'
+        if: steps.standalone.outputs.standalone != 'true' && github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -274,7 +268,7 @@ jobs:
           fi
 
       - name: Enforce release approval
-        if: env.BOOTSTRAP_MODE != 'true' && steps.standalone.outputs.standalone != 'true'
+        if: steps.standalone.outputs.standalone != 'true'
         run: |
           # #973 — the approval gate runs AFTER 'Link PR to release' and
           # 'Post release link on PR' so the portal records pr_url while the
@@ -298,7 +292,7 @@ jobs:
           esac
 
       - name: SHA comparison
-        if: env.BOOTSTRAP_MODE != 'true' && steps.standalone.outputs.standalone != 'true' && github.event_name == 'pull_request'
+        if: steps.standalone.outputs.standalone != 'true' && github.event_name == 'pull_request'
         run: |
           PR_HEAD_SHA="${{ github.event.pull_request.head.sha }}"
           APPROVED_SHA="${{ steps.release.outputs.approved_sha }}"
@@ -307,7 +301,7 @@ jobs:
           fi
 
       - name: Create refreshed PR check run (workflow_dispatch / repository_dispatch re-trigger)
-        if: env.BOOTSTRAP_MODE != 'true' && (github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch')
+        if: (github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

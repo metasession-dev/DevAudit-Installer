@@ -46,7 +46,7 @@ export function doneReport(ctx: InstallContext, plan: InstallPlan): StepResult {
       data: { mode: 'developer' },
     };
   }
-  const branch = 'feat/sdlc-onboarding';
+  const branch = 'chore/sdlc-onboarding';
   // devaudit-installer#1099 — the viewer key is per person, saved in the CLI config folder
   // (never the repo, a repo secret or .env). The value is shown only on request.
   const viewerKeyLines = plan.viewerApiKey
@@ -74,7 +74,7 @@ export function doneReport(ctx: InstallContext, plan: InstallPlan): StepResult {
     '    git status                # review the diff',
     `    git checkout -b ${branch}`,
     '    git add -A',
-    `    git commit -m "feat: onboard ${plan.projectSlug} to Metasession SDLC"`,
+    `    git commit -m "chore: onboard ${plan.projectSlug} to Metasession SDLC"`,
     `    git push -u origin ${branch}`,
     // The onboarding PR targets develop, like every other PR in this
     // framework's GitFlow model — never main (devaudit#731). Line 50 below

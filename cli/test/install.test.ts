@@ -116,6 +116,8 @@ const handlers = [
     if (!body.repo_url) return HttpResponse.json({ error: 'Repository URL is required' }, { status: 400 });
     return HttpResponse.json({ id: '11111111-aaaa-bbbb-cccc-222222222222', slug: body.slug, name: body.name }, { status: 201 });
   }),
+  // DevAudit-Installer#1346: an existing project is asked about before anything is written.
+  http.get(`${BASE_URL}/api/entitlement`, () => HttpResponse.json({ organisationId: 'org-1', organisationSlug: 'example-org', planId: 'team', entitled: true })),
   http.get(`${BASE_URL}/api/projects/:id/api-keys`, () => HttpResponse.json([])),
   http.post(`${BASE_URL}/api/projects/:id/api-keys`, () =>
     HttpResponse.json({ id: 'key-1', name: 'Onboarding-issued', plainTextKey: 'dak_test_plain' }, { status: 201 }),
@@ -549,6 +551,56 @@ describe('runInstall — native TS install against a node fixture', () => {
       await expect(
         runInstall({ path: dir, nonInteractive: true, provider: makeFakeProvider() }),
       ).rejects.toThrow(/PAT rejected/);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  // DevAudit-Installer#1346 D4: a missing subscription stops the install before it writes anything.
+  it('stops with the portal message when an existing project has no subscription, and leaves sdlc-config.json as it was', async () => {
+    const { runInstall } = await import('../src/install/index.js');
+    const dir = await buildNodeFixture();
+    const seeded = JSON.stringify({ project_slug: 'fixture-app', stack: 'node', host: 'railway', node_version: '20' });
+    await fs.writeFile(join(dir, 'sdlc-config.json'), seeded);
+    server.use(
+      http.get(`${BASE_URL}/api/projects`, () => HttpResponse.json([{ id: 'p-1', slug: 'fixture-app', name: 'fixture-app' }])),
+      http.get(`${BASE_URL}/api/entitlement`, () => HttpResponse.json({ organisationId: 'o', organisationSlug: 'example-org', planId: 'lapsed', entitled: false, message: 'Your DevAudit subscription has ended.' })),
+    );
+    try {
+      await expect(runInstall({ path: dir, nonInteractive: true, provider: makeFakeProvider() })).rejects.toThrow('Your DevAudit subscription has ended.');
+      expect(await fs.readFile(join(dir, 'sdlc-config.json'), 'utf-8')).toBe(seeded);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  it('stops with the portal message when creating a new project is refused with 402, and leaves sdlc-config.json as it was', async () => {
+    const { runInstall } = await import('../src/install/index.js');
+    const dir = await buildNodeFixture();
+    const seeded = JSON.stringify({ project_slug: 'fixture-app', stack: 'node', host: 'railway', node_version: '20' });
+    await fs.writeFile(join(dir, 'sdlc-config.json'), seeded);
+    server.use(
+      http.post(`${BASE_URL}/api/projects`, () => HttpResponse.json({ error: 'payment_required', message: 'Your DevAudit subscription has ended.' }, { status: 402 })),
+    );
+    try {
+      await expect(runInstall({ path: dir, nonInteractive: true, provider: makeFakeProvider() })).rejects.toThrow('Your DevAudit subscription has ended.');
+      expect(await fs.readFile(join(dir, 'sdlc-config.json'), 'utf-8')).toBe(seeded);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  it('a portal without the entitlement endpoint stops an install of an existing project with the update message', async () => {
+    const { runInstall } = await import('../src/install/index.js');
+    const dir = await buildNodeFixture();
+    const seeded = JSON.stringify({ project_slug: 'fixture-app', stack: 'node', host: 'railway', node_version: '20' });
+    await fs.writeFile(join(dir, 'sdlc-config.json'), seeded);
+    server.use(
+      http.get(`${BASE_URL}/api/projects`, () => HttpResponse.json([{ id: 'p-1', slug: 'fixture-app', name: 'fixture-app' }])),
+      http.get(`${BASE_URL}/api/entitlement`, () => HttpResponse.json({ error: 'not found' }, { status: 404 })),
+    );
+    try {
+      await expect(runInstall({ path: dir, nonInteractive: true, provider: makeFakeProvider() })).rejects.toThrow('does not support subscriptions yet');
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }

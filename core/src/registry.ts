@@ -551,6 +551,7 @@ export const QUESTIONS: readonly Question[] = [
 /** Keys in `sdlc-config.json` that no question writes, each with the reason. Every other key is written by a question. */
 export const NOT_ASKED: Readonly<Record<string, string>> = {
   onboarding_preset: 'written by choosing a preset (or custom), not by a question',
+  'devaudit.base_url': 'the DevAudit server address; `install` writes it from the server it signed in to, and `doctor --fix` or `configure set` sets it when a project has none (DevAudit-Installer#1365)',
   deploy_command: 'custom host only; set by `configure set` when host custom asks for it (`doctor` names what is missing)',
   deploy_secrets: 'custom host only; set by `configure set` (`doctor` names what is missing)',
   deployed_sha_url: 'custom host only; set by `configure set`',
@@ -578,10 +579,8 @@ export const NOT_ASKED: Readonly<Record<string, string>> = {
   'uat.mode': 'set by `configure set`; manual UAT is the default and agent-executed UAT is a deliberate opt-in, so onboarding does not ask (DevAudit-Installer#1246)',
   feature_e2e_projects: 'set by `configure set`; advanced',
   'delivery.enabled': 'set by `devaudit install --delivery` or `configure set`; a DevAudit Delivery run is a deliberate opt-in, so onboarding does not ask (DevAudit-Installer#1272)',
-  reuse_pull_request_gates: 'set by `configure set`; advanced; off unless true, opt-in until the reuse is verified on GitHub (DevAudit-Installer#1298, #1311)',
   report_only_e2e_enabled: 'set by `configure set`; advanced; on by default (DevAudit-Installer#1297)',
   report_only_e2e_projects: 'set by `configure set`; advanced; unset means e2e_projects (DevAudit-Installer#1297)',
-  paths_ignore_pull_request: 'set by `configure set`; advanced; off by default, so every pull request keeps the full gates (DevAudit-Installer#1290)',
   'delivery.github_token_source': 'set by `devaudit install --delivery` or `configure set`; where a delivery run gets its GitHub token (the secret or the portal\'s GitHub App) is a deployment choice, so onboarding does not ask (DevAudit-Installer#1286)',
   'delivery.agent_git_name': 'set by `configure set`; advanced; the default name is "DevAudit Agent" (DevAudit-Installer#1286)',
   'delivery.max_turns': 'set by `configure set`; advanced; the default (200) fits most projects (DevAudit-Installer#1272)',

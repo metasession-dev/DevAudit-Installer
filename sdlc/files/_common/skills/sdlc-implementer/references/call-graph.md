@@ -46,6 +46,14 @@ The `sdlc-implementer` skill is an orchestrator. It calls into other shipped ski
 
 **What `sdlc-implementer` retains responsibility for**: deciding whether cancel-and-admin-merge is warranted once `e2e-ci-reliability` reports its classification; this skill only classifies and fixes the suite, it doesn't make the merge-bypass call.
 
+### `ci-cycle-time` — Phase 4 (a PR has waited more than 30 minutes for CI with nothing failing), and any "why is CI slow" question
+
+**When**: queue plus run time of the gating job is long, or the operator asks to review the pipeline. Read-only: it runs `scripts/ci-cycle-report.sh`, attributes the time and returns a ranked report.
+
+**Invocation**: `Skill(name: "ci-cycle-time", input: { context: "<PR number or 'whole pipeline'>" })`.
+
+**What it returns**: ranked changes with minutes saved and risk. The chosen config-only ones are applied by `devaudit-configure`; shard or worker changes by `e2e-ci-reliability`. `sdlc-implementer` keeps the decision to continue the PR meanwhile; it never changes the pipeline itself.
+
 ## Skills `sdlc-implementer` does NOT invoke
 
 These were previously planned as atomic skills but were deprioritised. The orchestrator handles their slice directly, without calling out:

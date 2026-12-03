@@ -51,7 +51,7 @@ describe('the orchestrator and the other skills call it', () => {
     const description = /^description: (.+)$/m.exec(text)![1]!;
     for (const key of ['Q18 to Q21', 'e2e_data_isolation', 'e2e_seed_paths', 'e2e_seed_command', 'e2e_reset_command', 'e2e_preflight_command', 'e2e_leak_check_command', 'e2e_max_skipped', 'feature_e2e_projects']) expect(description).toContain(key);
     expect(text).toContain('never writes seed code itself');
-    expect(text).toMatch(/version: 1\.3\.0/);
+    expect(text).toMatch(/version: 1\.4\.0/);
     // the "Starting with no tests" path gains the data steps after the smoke tests exist
     const section = text.slice(text.indexOf('## Starting with no tests'));
     expect(section.indexOf('e2e-test-data')).toBeGreaterThan(section.indexOf('Run `devaudit configure`'));
@@ -59,14 +59,19 @@ describe('the orchestrator and the other skills call it', () => {
 });
 
 describe('the skill inventories', () => {
-  it('list nine skills including e2e-test-data', async () => {
-    expect(await read('README.md')).toContain('nine AI skills');
+  it('list ten skills including e2e-test-data and ci-cycle-time', async () => {
+    expect(await read('README.md')).toContain('ten AI skills');
     expect(await read('README.md')).toContain('e2e-test-data');
-    expect(await read('docs/skills.md')).toContain('DevAudit ships nine AI skills');
+    expect(await read('docs/skills.md')).toContain('DevAudit ships ten AI skills');
     expect(await read('docs/skills.md')).toContain('| `e2e-test-data` |');
     expect(await read('sdlc/SKILLS.md')).toContain('| `e2e-test-data`');
     expect(await read('docs/prompts-faq.md')).toContain('`e2e-test-data`');
     expect(await read('.devin/workflows/devaudit-update-install.md')).toContain('e2e-test-data');
+    expect(await read('README.md')).toContain('ci-cycle-time');
+    expect(await read('docs/skills.md')).toContain('| `ci-cycle-time` |');
+    expect(await read('sdlc/SKILLS.md')).toContain('| `ci-cycle-time`');
+    expect(await read('docs/prompts-faq.md')).toContain('`ci-cycle-time`');
+    expect(await read('.devin/workflows/devaudit-update-install.md')).toContain('ci-cycle-time');
   });
 });
 

@@ -149,6 +149,23 @@ async function writeWithMode(absPath: string, content: string | Buffer, mode: nu
  *   untouched, the new content is written to `<path>.devaudit-new`
  *   instead, and the conflict is recorded for the manifest + doctor.
  */
+/**
+ * devaudit-installer#1370 — `husky init` writes a `.husky/pre-commit` that only runs `npm test` (husky 8 also had a
+ * shebang and a line that sources `_/husky.sh`). `install` runs it just before the sync, so the sync met a file it
+ * had no record of, kept it as a conflict, and every commit of a project with no `test` script failed. That exact
+ * file is husky's own output, never an edit of the user's, so it counts as unmodified. Anything else in the file
+ * (a different command, an added line such as the pre-commit delegate line) is still a conflict.
+ */
+export function isHuskyInitDefault(relPath: string, onDisk: Buffer): boolean {
+  if (relPath !== '.husky/pre-commit' && !relPath.endsWith('/.husky/pre-commit')) return false;
+  const lines = onDisk
+    .toString('utf8')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l !== '' && !l.startsWith('#!') && l !== '. "$(dirname -- "$0")/_/husky.sh"' && l !== '. "$(dirname "$0")/_/husky.sh"');
+  return lines.length === 1 && lines[0] === 'npm test';
+}
+
 export async function writeManaged(
   state: ManagedSyncState,
   absPath: string,
@@ -179,6 +196,12 @@ export async function writeManaged(
     // clean would overwrite the local edit with upstream. It stays a conflict
     // until the file matches upstream (the `identical` branch above).
     if (known && !known.conflict && onDiskHash === known.sha256) {
+      if (!state.dryRun) await writeWithMode(absPath, content, opts.mode);
+      state.markTouched(relPath, opts.section);
+      return 'written';
+    }
+    // #1370 — husky's untouched default is ours to replace (see isHuskyInitDefault).
+    if (known === undefined && isHuskyInitDefault(relPath, onDisk)) {
       if (!state.dryRun) await writeWithMode(absPath, content, opts.mode);
       state.markTouched(relPath, opts.section);
       return 'written';
@@ -316,7 +339,7 @@ export function formatConflictSummary(conflicts: readonly ConflictNote[]): strin
   lines.push(
     'Resolve each: take upstream with `mv <path>.devaudit-new <path>`, or keep your change permanently via a config key, .devaudit-patches, or a sanctioned hook, then restore upstream content and delete <path>.devaudit-new.',
     'Run `devaudit doctor` (the sync-conflicts check) any time to re-list unresolved conflicts.',
-    'Review process: https://github.com/metasession-dev/DevAudit-Installer/blob/main/docs/sync-conflict-review.md',
+    'Review process: docs/sync-conflict-review.md',
   );
   return lines.join('\n');
 }

@@ -73,11 +73,11 @@ export function renderPresetsMarkdown(): string {
   for (const m of MOMENTS) lines.push(`| ${m.n}. ${m.name} | ${m.workflows} |`);
   lines.push(
     '',
-    'True for every preset: smoke runs at moments 1 and 2 and blocks (Quality Gates is the required check); feature tests run at moment 1 only, when the branch names a requirement and a test is tagged for it, and do not block; the approval gate at moment 3 is always on; production evidence is collected at moment 4; the quarterly review runs at moment 5. With `e2e_regression_enabled: false` there is no `e2e-regression.yml`, so the critical and full groups never run automatically.',
+    'True for every preset: smoke runs at moments 1 and 2 (at moment 2 only when the pull request result cannot be reused) and blocks (Quality Gates is the required check); a change to documentation only runs no gates; feature tests run at moment 1 only, when the branch names a requirement and a test is tagged for it, and do not block; the approval gate at moment 3 is always on; production evidence is collected at moment 4; the quarterly review runs at moment 5. With `e2e_regression_enabled: false` there is no `e2e-regression.yml`, so the critical and full groups never run automatically.',
     '',
     '## Compliance modes',
     '',
-    '`devaudit install --compliance <none|light|regulated>` chooses the preset without a question, for a setup that has no one at a terminal (the DevAudit Delivery offer). The mode names a preset; when that preset cannot be offered for the repository, the next one down (C, B, A) that can is used and install prints one line saying so. Preset D is never chosen by a mode. `--compliance` and `--preset` together are refused (exit code 2).',
+    '`devaudit install --compliance <none|light|regulated>` chooses the preset without a question, for a setup that has no one at a terminal (built for DevAudit Delivery runs, now parked; see [`delivery-runs.md`](./delivery-runs.md)). The mode names a preset; when that preset cannot be offered for the repository, the next one down (C, B, A) that can is used and install prints one line saying so. Preset D is never chosen by a mode. `--compliance` and `--preset` together are refused (exit code 2).',
     '',
     '| Mode | Preset | Falls back to |',
     '| --- | --- | --- |',
@@ -105,7 +105,7 @@ export function renderPresetsMarkdown(): string {
     '',
     `Once the portal's approval policy exists, ${SELF_APPROVAL_CLAUSES.map(code).join(' and ')} are evidenced only by an approval made by someone other than the release's creator or submitter (the portal compares the approver with the release's creator and submitter, not with whoever wrote the code). Under presets A and B (policy ${code('self_allowed_with_gap')}) they show as a gap in the evidence after a self-approved release; under presets C and D (policy ${code('independent')}) they show as evidenced. Reports measure evidence readiness; they never say a project is compliant.`,
     '',
-    `In a delivery run (DevAudit-Installer#1274) the agent is the release's creator and submitter, because it works with its own portal key (${code('delivery-agent')}) and its own git author, and the approving person is the client's admin. Presets C and D therefore evidence ${SELF_APPROVAL_CLAUSES.map(code).join(' and ')} without a second human developer in the organisation.`,
+    `In a delivery run (DevAudit-Installer#1274; delivery runs are parked, see [${code('delivery-runs.md')}](./delivery-runs.md)) the agent is the release's creator and submitter, because it works with its own portal key (${code('delivery-agent')}) and its own git author, and the approving person is the client's admin. Presets C and D therefore evidence ${SELF_APPROVAL_CLAUSES.map(code).join(' and ')} without a second human developer in the organisation.`,
     '',
     '## Changing later',
     '',

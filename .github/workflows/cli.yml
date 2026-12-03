@@ -13,6 +13,7 @@ on:
       - 'contracts/frameworks/**'
       - 'contracts/scan-report.schema.json'
       - '.github/workflows/cli.yml'
+  workflow_dispatch:
   pull_request:
     branches: [main, develop]
 
@@ -22,17 +23,17 @@ permissions:
 jobs:
   test:
     name: Test (${{ matrix.os }} / node ${{ matrix.node }})
-    # Only the ubuntu-latest leg is switchable via CI_RUNNER_LABEL (repo
-    # Actions variable) — macos-latest/windows-latest always stay on
-    # GitHub-hosted runners, since this host has no macOS/Windows self-hosted
-    # capability. See ostendo-workhorse-platform/docs/self-hosted-runner-ci.md
-    # "The devaudit-installer cross-platform CLI matrix is an explicit
-    # exception to single-runner selection."
-    runs-on: ${{ matrix.os != 'ubuntu-latest' && matrix.os || (vars.CI_RUNNER_LABEL == 'github-ci' && 'ubuntu-latest' || vars.CI_RUNNER_LABEL || 'ubuntu-latest') }}
+    # Linux runs on the self-hosted runner (CI_RUNNER_LABEL, default 'self-hosted'). The
+    # macOS and Windows legs are GitHub-hosted and run only for a pull request into main
+    # (the release PR), a push to main and a manual dispatch, so a feature PR does not
+    # wait for a hosted runner. They must be green on the release PR before tagging
+    # (docs/devaudit-release-procedure.md, Phase 3). Only 'Test (linux / node 22)' is a
+    # required check on develop and main.
+    runs-on: ${{ matrix.os == 'linux' && (vars.CI_RUNNER_LABEL || 'self-hosted') || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || github.base_ref == 'main' || github.ref == 'refs/heads/main') && '["linux", "macos-latest", "windows-latest"]' || '["linux"]') }}
         node: ['22']
     defaults:
       run:
@@ -118,7 +119,7 @@ jobs:
   package-contents:
     name: Package contents
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
-    runs-on: ${{ vars.CI_RUNNER_LABEL == 'github-ci' && 'ubuntu-latest' || vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'self-hosted' }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v7
@@ -144,3 +145,19 @@ jobs:
         run: npm install --legacy-peer-deps
       - name: Check package contents
         run: bash scripts/check-package-contents.sh
+
+  # DevAudit-Installer#1346 WP5 — SAST on the source this repo ships. Replaces CodeQL default
+  # setup (turned off by the maintainer). 'Semgrep' is a required check on develop and main.
+  semgrep:
+    name: Semgrep
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'self-hosted' }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install Semgrep
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/semgrep-venv"
+          "$RUNNER_TEMP/semgrep-venv/bin/pip" install --quiet 'semgrep==1.187.0'
+          echo "$RUNNER_TEMP/semgrep-venv/bin" >> "$GITHUB_PATH"
+      - name: Scan
+        run: semgrep scan --config p/typescript --error cli/src core/src plugin-sdk/src plugins

@@ -30,6 +30,11 @@ import { stage3EvidenceCheck } from './doctor-stage3.js';
 import { deliveryWorkflowCheck, type DeliveryWorkflowDeps } from './doctor-delivery.js';
 import { cliVersionCheck, type CliVersionDeps } from './doctor-version.js';
 import { pullRequestGatesCheck } from './doctor-gates.js';
+import { ciPipelineCheck } from './doctor-ci-pipeline.js';
+import { ciCycleCheck, type CiCycleDeps } from './doctor-ci-cycle.js';
+import { subscriptionCheck, type SubscriptionDeps } from './doctor-subscription.js';
+import { releaseSecretsCheck, type ReleaseSecretsDeps } from './doctor-release-secrets.js';
+import { portalAddressCheck, type PortalAddressDeps } from './doctor-portal-address.js';
 import type { Gap } from '@metasession.co/devaudit-core';
 import { commitsInRange, refExists, reqHasCommits } from '../lib/req-commits.js';
 
@@ -50,6 +55,14 @@ export interface DoctorOptions {
   readonly configDeps?: ConfigCheckDeps;
   /** Test seam for the #1099 `credentials` check (no network in tests). */
   readonly credentialsDeps?: CredentialsDeps;
+  /** Test seam for the #1351 `ci-cycle` check (gh runner). */
+  readonly ciCycleDeps?: CiCycleDeps;
+  /** Test seam for the #1346 `subscription` check (token and portal read). */
+  readonly subscriptionDeps?: SubscriptionDeps;
+  /** Test seam for the #1357 `release-secrets` check (gh runner). */
+  readonly releaseSecretsDeps?: ReleaseSecretsDeps;
+  /** Test seam for the #1365 `portal-address` check (gh runner). */
+  readonly portalAddressDeps?: PortalAddressDeps;
   /** Test seam for the #1098 `agent-permissions` check (no reads of the real home in tests). */
   readonly agentPermissionsDeps?: Partial<AgentPermissionsDeps>;
   /** Test seam for the #1116 WP8 checks (portal reads, gh runner, test groups). */
@@ -853,10 +866,23 @@ export async function collectDoctorState(options: DoctorOptions = {}, scope: { r
     await timed('agent-permissions', () => checkAgentPermissions(options.agentPermissionsDeps)),
     // DevAudit-Installer#1116 WP8: preset drift, standards fit, approval policy, run times.
     ...(consumer ? await timed('onboarding-1116', () => onboardingChecksFor(consumer, options.onboardingDeps, scope)) : []),
+    // DevAudit-Installer#1357: only inside the DevAudit installer repository: the secrets its release workflow needs.
+    ...(await timed('release-secrets', async () => {
+      const check = await releaseSecretsCheck(consumer?.repoRoot ?? (await resolveRepoRoot(process.cwd()).catch(() => process.cwd())), options.releaseSecretsDeps);
+      return check === null ? [] : [check];
+    })),
     // DevAudit-Installer#1265: this CLI and the last sync against the latest published version; non-gating, skipped offline.
     await timed('cli-version', () => cliVersionCheck(consumer, options.versionDeps)),
     // DevAudit-Installer#1297: what a pull request costs: docs-only skipping, and the documentation paths of paths_ignore.
     ...(consumer ? [await timed('pull-request-gates', async () => pullRequestGatesCheck(consumer))] : []),
+    // DevAudit-Installer#1335: what is left of the CI layout before the single pipeline; non-gating.
+    ...(consumer ? [await timed('ci-pipeline', () => ciPipelineCheck(consumer))] : []),
+    // DevAudit-Installer#1351: report-only steps, one Playwright worker, one runner for many workflows; non-gating.
+    ...(consumer ? [await timed('ci-cycle', () => ciCycleCheck(consumer, options.ciCycleDeps, { skipLive: scope.skipDurations }))] : []),
+    // DevAudit-Installer#1346 D4: the project's organisation has an active subscription (read from the portal; non-gating).
+    ...(consumer && !scope.skipDurations ? [await timed('subscription', () => subscriptionCheck(consumer, options.subscriptionDeps))] : []),
+    // DevAudit-Installer#1365: will the CI subscription check know which server to ask (devaudit.base_url, or the DEVAUDIT_BASE_URL secret or variable)?
+    ...(consumer ? [await timed('portal-address', () => portalAddressCheck(consumer, options.portalAddressDeps))] : []),
   ];
   // DevAudit-Installer#1116 WP15: runs after test-tiers and preset-drift and reads their result.
   const onboardingChecks: readonly CheckResult[] = consumer

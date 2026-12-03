@@ -1,6 +1,6 @@
 {
   "name": "@metasession.co/devaudit-cli",
-  "version": "1.16.0",
+  "version": "2.0.0",
   "description": "DevAudit CLI — installs, syncs, and operates the Metasession SDLC across consumer projects.",
   "type": "module",
   "bin": {
@@ -52,14 +52,14 @@
     "vitest": "^4.1.6"
   },
   "publishConfig": {
-    "access": "public"
+    "registry": "https://devaudit.ai/api/npm/"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/metasession-dev/DevAudit-Installer",
     "directory": "cli"
   },
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN LICENSE",
   "overrides": {
     "esbuild": "^0.28.1"
   }

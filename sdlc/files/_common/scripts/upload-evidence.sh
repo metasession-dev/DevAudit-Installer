@@ -269,7 +269,7 @@ probe_base_url_drift() {
       echo "         the new host to avoid silent breakage. (Uploads will still"
       echo "         succeed this run — curl follows the redirect — but the"
       echo "         underlying secret should be updated.)"
-      echo "         Ref: https://github.com/metasession-dev/DevAudit-Installer/issues/143"
+      echo "         Ref: devaudit-installer#143"
     fi
   fi
 }
@@ -579,6 +579,11 @@ upload_presigned() {
     if [ -s "$resp_body" ]; then
       err_excerpt=$(head -c 500 "$resp_body")
     fi
+    # DevAudit-Installer#1346: 402 = no active subscription; show the portal's message as an error line.
+    if [ "$http_code" = "402" ] && [ -s "$resp_body" ] && command -v jq >/dev/null 2>&1; then
+      echo ""
+      echo "::error::$(jq -r '.message // .error // "The organisation has no active DevAudit subscription."' "$resp_body" 2>/dev/null || true)"
+    fi
     rm -f "$resp_body"
     echo -n "(step 1 failed: HTTP ${http_code}"
     if [ -n "$err_excerpt" ]; then
@@ -808,6 +813,10 @@ for FILE in "${FILES[@]}"; do
       echo "FAILED (${LAST_CURL_ERROR} after ${ATTEMPT} attempt(s))"
     else
       echo "FAILED (HTTP ${HTTP_CODE} after ${ATTEMPT} attempt(s))"
+    fi
+    if [ "$HTTP_CODE" = "402" ] && [ -s "$RESP_BODY_FILE" ] && command -v jq >/dev/null 2>&1; then
+      # DevAudit-Installer#1346: no active subscription; the portal's message is the one written for a person.
+      echo "::error::$(jq -r '.message // .error // "The organisation has no active DevAudit subscription."' "$RESP_BODY_FILE" 2>/dev/null || true)"
     fi
     if [ -s "$RESP_BODY_FILE" ]; then
       echo "  Response: $(head -c 500 "$RESP_BODY_FILE")"
