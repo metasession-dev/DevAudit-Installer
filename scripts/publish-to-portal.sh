@@ -34,13 +34,22 @@ trap 'rm -rf "$TMP"' EXIT
 NAME="$(jq -r .name "$DIR/package.json")"
 VERSION="$(jq -r .version "$DIR/package.json")"
 
-PACK="$(cd "$DIR" && npm pack --json --pack-destination "$TMP" 2>"$TMP/pack.err")" || {
+# Do not parse npm's stdout: a package's `prepack` hook (the cli builds and bundles its templates there) prints to
+# stdout before any `--json` output, so it is not valid JSON (#1380). $TMP is a fresh directory, so the tarball is
+# the one *.tgz in it.
+(cd "$DIR" && npm pack --pack-destination "$TMP" >"$TMP/pack.out" 2>"$TMP/pack.err") || {
   echo "publish-to-portal: npm pack failed in $DIR" >&2
-  cat "$TMP/pack.err" >&2
+  cat "$TMP/pack.out" "$TMP/pack.err" >&2
   exit 1
 }
-FILE="$(printf '%s' "$PACK" | jq -r '.[0].filename // empty')"
-[ -n "$FILE" ] && [ -f "$TMP/$FILE" ] || { echo "publish-to-portal: npm pack produced no tarball in $DIR" >&2; exit 1; }
+FILE=""
+COUNT=0
+for f in "$TMP"/*.tgz; do
+  [ -f "$f" ] || continue
+  FILE="$(basename "$f")"
+  COUNT=$((COUNT + 1))
+done
+[ "$COUNT" -eq 1 ] || { echo "publish-to-portal: npm pack produced $COUNT tarballs in $DIR (expected 1)" >&2; exit 1; }
 SIZE="$(wc -c < "$TMP/$FILE" | tr -d ' ')"
 if [ "$SIZE" -gt "$MAX_BYTES" ]; then
   echo "publish-to-portal: ${NAME}@${VERSION} is ${SIZE} bytes; the portal rejects a tarball over ${MAX_BYTES} bytes (9 MB)." >&2

@@ -24,6 +24,7 @@ cat > "$BIN/npm" <<'SH'
 [ "${FAKE_PACK_FAIL:-}" = 1 ] && { echo "npm ERR! pack failed" >&2; exit 1; }
 dest=""
 while [ $# -gt 0 ]; do case "$1" in --pack-destination) dest="$2"; shift 2 ;; *) shift ;; esac; done
+[ "${FAKE_PACK_NOISE:-}" = 1 ] && printf '\n> example@1.0.0 prepack\n> npm run build\nCLI Building entry: src/index.ts\n'
 head -c "${FAKE_SIZE:-1000}" /dev/zero > "$dest/example-1.0.0.tgz"
 printf '[{"filename":"example-1.0.0.tgz"}]'
 SH
@@ -76,6 +77,12 @@ R="$(run FAKE_CODE=200 -- "$PKG")"
 check "200 exits 0" "0" "${R%%|*}"
 R="$(run FAKE_CODE=201 DEVAUDIT_PUBLISH_URL=https://portal.example/ -- "$PKG")"
 contains "DEVAUDIT_PUBLISH_URL overrides the host, without a double slash" "URL:https://portal.example/api/packages/publish" "$(cat "$CURL_LOG")"
+
+echo "a prepack hook that prints to stdout (#1380)"
+R="$(run FAKE_PACK_NOISE=1 FAKE_CODE=201 -- "$PKG")"
+check "noise before npm's output does not stop the publish" "0" "${R%%|*}"
+contains "it still publishes the tarball" "published @example/pkg@1.0.0 (1000 bytes) to https://devaudit.ai" "$R"
+contains "and posts the tarball" "F:tarball=@" "$(cat "$CURL_LOG")"
 
 echo "already published"
 R="$(run FAKE_CODE=409 FAKE_BODY='{"error":"That version is already published"}' -- "$PKG")"
