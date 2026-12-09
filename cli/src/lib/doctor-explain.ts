@@ -175,6 +175,11 @@ export const CHECK_EXPLANATIONS: Readonly<Record<string, GapExplanation>> = {
     why: 'The portal release is deferred but the pending ticket does not say so. That may be an accidental deferral, so the repair is a decision, not a default.',
     guidance: 'Record the deferral in the ticket, resume the release on the portal, or leave it as it is.',
   },
+  'superseded-ticket-sync': {
+    title: 'A release is superseded in the repository but not on the portal',
+    why: "The repository moved the ticket to superseded-releases/ when the successor was closed out, but the portal release is still deferred or open. The portal supersedes at close-out only a predecessor that was already deferred, so the two disagree and the release still shows as open work.",
+    guidance: 'A portal admin supersedes the release by hand (see Absorbed and deferred releases in the change workflows guide); doctor does not make that call for you.',
+  },
   'deferral-age': {
     title: 'A deferral has been open too long',
     why: 'A release deferred longer than `deferral_max_age_days` (or past its review-by date) is probably forgotten work that is blocking nothing and shipping nothing.',

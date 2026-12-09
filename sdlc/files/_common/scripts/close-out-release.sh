@@ -323,7 +323,16 @@ if [ -n "${DEVAUDIT_API_KEY:-}" ] && [ -n "${DEVAUDIT_BASE_URL:-}" ]; then
     "${BASE}/api/ci/releases/resolve?projectSlug=${SLUG}&versionPrefix=${REQ_ID}" 2>/dev/null \
     | jq -r '.latest.status // empty' 2>/dev/null || true)"
   if [ -n "$STATUS" ] && [ "$STATUS" != "released" ]; then
-    echo "::error::Portal reports ${REQ_ID} as '${STATUS}', not 'released'. Refusing to close out." >&2
+    case "$STATUS" in
+      superseded | deferred)
+        # The check stays strict (only `released` closes out), but the message says why this one is expected
+        # (devaudit-installer#1391): a release that was absorbed by another, or is held, has no close-out of its own.
+        echo "::error::Portal reports ${REQ_ID} as '${STATUS}', not 'released'. No close-out is expected for a ${STATUS} release: it was absorbed into another release or is on hold, and its ticket is moved by the successor's close-out. Refusing to close out; do not force it (docs/change-workflows.md, 'Absorbed and deferred releases')." >&2
+        ;;
+      *)
+        echo "::error::Portal reports ${REQ_ID} as '${STATUS}', not 'released'. Refusing to close out." >&2
+        ;;
+    esac
     exit 1
   fi
   [ "$STATUS" = "released" ] && echo "Portal confirms ${REQ_ID} is released."

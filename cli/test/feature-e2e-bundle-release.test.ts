@@ -152,3 +152,24 @@ for (const runner of ['playwright', 'pytest'] as const) {
     });
   });
 }
+
+// DevAudit-Installer#1345 — a feature E2E run that produced no results file tested nothing: its execution is
+// completed as `unknown` with a reason, never `failed`. A run that failed with results still completes as failed.
+describe('the feature E2E completion step with no results (#1345)', () => {
+  for (const [runner, results] of [['playwright', 'e2e-results.json'], ['pytest', 'feature-e2e-results.xml']] as const) {
+    it(`${runner}: maps a failed job with no ${results} to unknown, with a reason`, async () => {
+      const steps = await stepsOf(runner);
+      const complete = steps.find((s) => s.name === 'Complete feature E2E execution');
+      expect(complete?.run, 'the completion step').toBeDefined();
+      const run = complete!.run as string;
+      expect(run).toContain(`[ ! -f ${results} ]`);
+      expect(run).toContain('OUTCOME=unknown');
+      expect(run).toContain('--outcome-reason "$OUTCOME_REASON"');
+      // the failed mapping is kept for a run that did produce results
+      expect(run).toContain('*)         OUTCOME=failed ;;');
+      // the check sits after the job-status mapping and before the report call
+      expect(run.indexOf('OUTCOME=failed')).toBeLessThan(run.indexOf('OUTCOME=unknown'));
+      expect(run.indexOf('OUTCOME=unknown')).toBeLessThan(run.indexOf('report-test-execution.sh complete'));
+    });
+  }
+});

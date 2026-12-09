@@ -502,6 +502,35 @@ EOF
   rm -rf "$(dirname "$dir")"
 }
 
+# ── Portal status check (#1391): only `released` closes out; superseded and deferred say why not ────────────────
+{
+  dir="$(mktemp -d)/cli-close-out-fixture-status"
+  make_fixture "$dir"
+  bin="$(dirname "$dir")/bin"; mkdir -p "$bin"
+  cat > "$bin/curl" <<'SH'
+#!/usr/bin/env bash
+printf '{"latest":{"status":"%s"}}' "$FAKE_STATUS"
+SH
+  chmod +x "$bin/curl"
+  outfile="$(dirname "$dir")/out.txt"
+  run_status() {
+    local status="$1" rc=0
+    env PATH="$bin:$PATH" FAKE_STATUS="$status" DEVAUDIT_API_KEY=k DEVAUDIT_BASE_URL=https://portal.example.test bash "$HELPER" REQ-050 >"$outfile" 2>&1 || rc=$?
+    echo "$rc"
+  }
+  last() { cat "$outfile"; }
+  assert_eq "a superseded release is refused" "1" "$(run_status superseded)"
+  case "$(last)" in *"No close-out is expected for a superseded release"*) assert_eq "the superseded message says no close-out is expected" ok ok ;; *) assert_eq "the superseded message says no close-out is expected" ok "$(last)" ;; esac
+  case "$(last)" in *"Absorbed and deferred releases"*) assert_eq "the message names the doc section" ok ok ;; *) assert_eq "the message names the doc section" ok "$(last)" ;; esac
+  assert_eq "a deferred release is refused" "1" "$(run_status deferred)"
+  case "$(last)" in *"No close-out is expected for a deferred release"*) assert_eq "the deferred message says no close-out is expected" ok ok ;; *) assert_eq "the deferred message says no close-out is expected" ok "$(last)" ;; esac
+  assert_eq "another status is refused with the plain message" "1" "$(run_status uat_approved)"
+  case "$(last)" in *"not 'released'. Refusing to close out."*) assert_eq "the plain message is kept for other statuses" ok ok ;; *) assert_eq "the plain message is kept for other statuses" ok "$(last)" ;; esac
+  case "$(last)" in *"No close-out is expected"*) assert_eq "the plain status does not claim no close-out is expected" ok "$(last)" ;; *) assert_eq "the plain status does not claim no close-out is expected" ok ok ;; esac
+  assert_eq "a released release closes out" "0" "$(run_status released)"
+  rm -rf "$(dirname "$dir")"
+}
+
 echo
 echo "Result: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]

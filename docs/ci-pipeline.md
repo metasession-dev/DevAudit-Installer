@@ -69,6 +69,11 @@ A pull request from `hotfix/*` or `fix/hotfix-*` into the release branch runs th
 
 `Feature In-Scope E2E` runs the specs tagged with the pull request's REQ and uploads them as stage-2, `origin=feature` evidence, as before ([e2e-test-tiers.md](./e2e-test-tiers.md)). It is non-blocking. Its evidence keeps the workflow name `Feature In-Scope E2E`. A Playwright config that must leave a project out of this run tests `process.env.GITHUB_JOB === 'feature-e2e'` (or `process.env.DEVAUDIT_E2E_SCOPE === 'feature'`): `GITHUB_WORKFLOW` is `CI Pipeline` now.
 
+**Which REQ a pull request belongs to (#1345, #1389).** The plan job reads the REQ from the commit trailers (or the branch name) and then decides whether to attribute the pull request to it. It does not when (1) the REQ's ticket is in `compliance/approved-releases/` or `compliance/superseded-releases/` (the REQ is released: attributing it would create a new draft release nobody submits; a change to released behaviour needs a new REQ), or (2) the pull request changes only test files and the REQ has no ticket in `compliance/pending-releases/` (a test-only change for a REQ that is not in flight). Each prints a `::notice::`, sets `req_id=none`, and starts no execution and no release; the gates still run. A test-only pull request for a REQ that is in flight is still attributed. Test paths are `e2e/`, `tests/`, `__tests__/`, `__mocks__/`, `fixtures/`, `*.spec.*`, `*.test.*`, `test_*.py`, `*_test.py` and `conftest.py` (override with `DEVAUDIT_TEST_PATH_REGEX`).
+
+**A run that never tested.** If the test step produced no results file (`e2e-results.json`, or `feature-e2e-results.xml` for pytest), the execution is completed as `unknown` with the reason "the test step produced no results", not `failed`.
+
+
 ## Concurrency
 
 - Pull requests: one group per pull request; a newer push cancels the older run (including its feature E2E).

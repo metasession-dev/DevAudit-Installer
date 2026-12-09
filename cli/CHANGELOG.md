@@ -4,7 +4,14 @@ All notable changes to `@metasession.co/devaudit-cli` are documented here. The C
 
 ## [Unreleased]
 
+### Fixed
+
+- A pull request is no longer attributed to a REQ whose ticket is archived, nor a test-only pull request to a REQ with no pending ticket: no draft release is created (#1345, #1389). A feature E2E run that produced no results file now completes as `unknown`, not `failed` (#1345).
+- `close-out-release.sh` says that no close-out is expected when the portal reports a release as `superseded` or `deferred`; the check stays strict (#1391).
+
 ### Added
+
+- `devaudit doctor` `superseded-ticket-sync`: a ticket the repository marks SUPERSEDED whose portal release is not superseded is reported, with guidance for an admin supersede (#1390).
 
 - `contracts/entitlement.schema.json`: the one description of the `GET /api/entitlement` answer, tested against the CLI type, `check-entitlement.sh` and its own examples (#1392).
 - `scripts/uat-smoke.sh` and the `UAT smoke` workflow: publish a release candidate to the UAT registry and check UAT (health, refusals, entitled and Free answers, `npx` install); nightly when `UAT_SMOKE_ENABLED` is `true` (#1393).
