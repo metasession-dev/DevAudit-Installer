@@ -318,6 +318,12 @@
             cancelled) OUTCOME=cancelled ;;
             *)         OUTCOME=failed ;;
           esac
+          # A run that never produced results tested nothing: record it as unknown, not failed (#1345).
+          OUTCOME_REASON=""
+          if [ "$OUTCOME" = failed ] && [ ! -f e2e-results.json ]; then
+            OUTCOME=unknown
+            OUTCOME_REASON="the test step produced no results (e2e-results.json)"
+          fi
           REQ_ID="${{ needs.plan.outputs.req_id }}"
           # The execution lives on the bundle core's release, not one named after a co-tracked member (#1323).
           RELEASE_ID=$(cd "$GITHUB_WORKSPACE" && bash scripts/resolve-bundle-release.sh "$REQ_ID") || {
@@ -341,4 +347,5 @@
             --workflow-name "Feature In-Scope E2E" \
             --workflow-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             --started-at "${{ steps.exec.outputs.execution_started_at }}" \
-            --outcome "$OUTCOME"
+            --outcome "$OUTCOME" \
+            --outcome-reason "$OUTCOME_REASON"

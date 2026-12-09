@@ -160,7 +160,9 @@ check "an empty diff is code (fail safe)" "code" "$(field "$OUT" change)"
 
 echo "ci-plan.sh: feature pull requests"
 
-branch feat/tagged "e2e/req7.spec.ts:feat: thing
+branch feat/tagged "compliance/pending-releases/RELEASE-TICKET-REQ-7.md:docs: ticket
+
+Ref: REQ-7" "e2e/req7.spec.ts:feat: thing
 
 Ref: REQ-7"
 (cd "$REPO" && printf '// @requirement REQ-7\n' > e2e/req7.spec.ts && git add -A && git commit -q -m "test: tag
@@ -202,6 +204,60 @@ Ref: REQ-7"
 OUT="$(feature_pr docs/attribution PATHS_IGNORE="      - 'nothing/**'")"
 check "code for the gates but documentation for attribution: the gates run" "true" "$(field "$OUT" run_gates)"
 check "code for the gates but documentation for attribution: req_id none (#1019)" "none" "$(field "$OUT" req_id)"
+
+# An archived ticket means the REQ is released: the PR is not attributed to it (#1345).
+branch fix/released-approved "compliance/approved-releases/RELEASE-TICKET-REQ-20.md:docs: archived
+
+Ref: REQ-20" "src/j.ts:fix: j
+
+Ref: REQ-20"
+OUT="$(feature_pr fix/released-approved)"
+check "an approved (released) REQ is not attributed: req_id none (#1345)" "none" "$(field "$OUT" req_id)"
+check "an approved REQ: no feature E2E" "false" "$(field "$OUT" run_feature)"
+check "an approved REQ: no scope decision" "false" "$(field "$OUT" run_scope_decision)"
+check "an approved REQ: the gates still run" "true" "$(field "$OUT" run_gates)"
+
+branch fix/released-superseded "compliance/superseded-releases/RELEASE-TICKET-REQ-21.md:docs: archived
+
+Ref: REQ-21" "src/k.ts:fix: k
+
+Ref: REQ-21"
+OUT="$(feature_pr fix/released-superseded)"
+check "a superseded REQ is not attributed: req_id none (#1345)" "none" "$(field "$OUT" req_id)"
+
+branch feat/live-member "compliance/pending-releases/RELEASE-TICKET-REQ-22.md:docs: ticket
+
+Ref: REQ-22" "src/l.ts:feat: l
+
+Ref: REQ-22"
+OUT="$(feature_pr feat/live-member)"
+check "a REQ with a pending ticket is still attributed (#1323 unchanged)" "REQ-22" "$(field "$OUT" req_id)"
+
+# A test-only PR is attributed only while the REQ is in flight (#1389).
+branch test/only-no-ticket "e2e/other.spec.ts:test: more specs
+
+Ref: REQ-23"
+OUT="$(feature_pr test/only-no-ticket)"
+check "a test-only PR for a REQ with no pending ticket: req_id none (#1389)" "none" "$(field "$OUT" req_id)"
+check "a test-only PR for such a REQ: no feature E2E" "false" "$(field "$OUT" run_feature)"
+check "a test-only PR for such a REQ: no scope decision" "false" "$(field "$OUT" run_scope_decision)"
+check "a test-only PR for such a REQ: the gates still run" "true" "$(field "$OUT" run_gates)"
+
+branch test/only-pending "compliance/pending-releases/RELEASE-TICKET-REQ-24.md:docs: ticket
+
+Ref: REQ-24" "tests/test_m.py:test: m
+
+Ref: REQ-24"
+OUT="$(feature_pr test/only-pending TEST_RUNNER=pytest)"
+check "a test-only PR for an in-flight REQ is attributed (#1389)" "REQ-24" "$(field "$OUT" req_id)"
+
+branch feat/code-and-tests-no-ticket "src/n.ts:feat: n
+
+Ref: REQ-25" "e2e/n.spec.ts:test: n
+
+Ref: REQ-25"
+OUT="$(feature_pr feat/code-and-tests-no-ticket)"
+check "a PR with code and tests for a new REQ (no ticket yet) is attributed (#1389)" "REQ-25" "$(field "$OUT" req_id)"
 
 branch feat/pytest "src/i.py:feat: i
 
