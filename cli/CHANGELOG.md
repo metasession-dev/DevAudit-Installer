@@ -7,6 +7,7 @@ All notable changes to `@metasession.co/devaudit-cli` are documented here. The C
 ### Added
 
 - `contracts/entitlement.schema.json`: the one description of the `GET /api/entitlement` answer, tested against the CLI type, `check-entitlement.sh` and its own examples (#1392).
+- `scripts/uat-smoke.sh` and the `UAT smoke` workflow: publish a release candidate to the UAT registry and check UAT (health, refusals, entitled and Free answers, `npx` install); nightly when `UAT_SMOKE_ENABLED` is `true` (#1393).
 
 ### Documentation
 
