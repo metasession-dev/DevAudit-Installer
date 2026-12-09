@@ -96,7 +96,7 @@ one release PR, and one portal release.
 | Tickets and RTM | One `RELEASE-TICKET-REQ-XXX.md` and one RTM row per REQ (the compliance validator requires both). Members are **not** listed under "Absorbed predecessor releases"; that field is only for earlier, separate releases being absorbed. |
 | Manifest | The committed `BUNDLED-CHANGES-<core>.{md,json}` lists members as `role: "co_tracked"`. That is a local declaration: `derive-release-version.sh` and CI regeneration read it, but `submit-bundle-manifest.sh` does not send `co_tracked` members to the portal (predecessors and housekeeping are still submitted). |
 | Post-deploy | `post-deploy-prod.yml` acts once on the core's release: every pending member ticket resolves to the core. Defer a bundle on its core's ticket; its members are then skipped too, and the bundle is not promoted by a later release. |
-| Close-out | The close-out PR releases the members with the core: their tickets move to `approved-releases/`, Status `RELEASED`, a `Released with bundle` backlink, RTM `RELEASED`. Absorbed predecessors are still superseded. |
+| Close-out | The close-out PR releases the members with the core: their tickets move to `approved-releases/`, Status `RELEASED`, a `Released with bundle` backlink, RTM `RELEASED`. Absorbed predecessors are still superseded in the repository; the portal supersedes only those already deferred (see "Absorbed and deferred releases" below). |
 
 Python (#995): declared bundles work on `stack: python` as well. When a live
 declared bundle exists the Python CI template registers the run on the bundle's
@@ -187,6 +187,18 @@ Its release PR must state `Standalone housekeeping promotion` and why it
 cannot wait. It still requires terminal-green CI and PR review. Portal UAT/prod
 approval is off by default unless the project explicitly opts in. The portal
 must label and close it as standalone housekeeping so it is not later bundled.
+### Absorbed and deferred releases: order and manual supersede
+
+The bundle manifest (`BUNDLED-CHANGES-<core>.md` and `.json`) names each earlier release the new release absorbs with `role: "predecessor"` and `relationship: "superseded"`. The release ticket lists the same releases under `**Absorbed predecessor releases:**`.
+
+Order matters. When the successor is released, the portal supersedes only those predecessor releases that are already **deferred** on the portal. A predecessor left in any other state (for example `uat_approved` with its pull request closed) is not superseded by the portal, even though the close-out pull request moves its ticket in the repository. So defer every predecessor on the portal **before** the successor's close-out (see step 4 above). This is a known limitation of the portal, tracked on the portal side.
+
+If a predecessor was not deferred in time, a portal admin supersedes it by hand with the portal's release update call, authenticated by a personal access token, setting the release status to `superseded` and naming the successor. The close-out run in the consuming repository may report a cosmetic failure for the predecessor in that case; the successor's own release is not affected.
+
+A pull request that only adds or changes tests for an existing REQ must not be tagged `[REQ-NNN]` in its title or commits. The tag tells CI the pull request produces that REQ's release, so CI starts a test execution and can create a draft release nobody intended. Use `Compliance-Record: REQ-NNN` for documentation that records evidence (below), and no REQ tag for test-only work. If a draft release was created by mistake, **defer** it; never supersede it.
+
+If `close-out-release.sh` finds the portal reporting the REQ in any status other than `released`, it stops with `Portal reports REQ-NNN as '<status>', not 'released'. Refusing to close out.` and changes nothing. This is intended: close out only after the portal says released. For a release that was deferred or superseded, no close-out is expected; do not loosen the check.
+
 The release PR must also include the validated declaration
 `compliance/standalone-housekeeping/STANDALONE-HOUSEKEEPING-vYYYY.MM.DD.json`.
 

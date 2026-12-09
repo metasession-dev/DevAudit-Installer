@@ -4,6 +4,10 @@ All notable changes to `@metasession.co/devaudit-cli` are documented here. The C
 
 ## [Unreleased]
 
+### Documentation
+
+- Absorbed and deferred releases (#1388): `change-workflows.md`, `release-lineage-producer-contract.md`, `compliance-gates.md` and the sdlc-implementer skill now say that the portal supersedes at close-out only predecessors already deferred, so defer them first; how to supersede by hand; that a test-only PR must not carry `[REQ-NNN]`; and what `close-out-release.sh` does when the portal status is not `released`.
+
 ## [2.0.0] — 2026-12-02
 
 **2.0.0**: DevAudit becomes subscription-only and its packages move from public npm to the DevAudit registry, and the generated CI becomes one workflow. Versions 1.16.0 and earlier stay on public npm under the licence they were published with. Read "Upgrade notes" before updating a project.
