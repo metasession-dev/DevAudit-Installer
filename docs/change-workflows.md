@@ -197,7 +197,7 @@ If a predecessor was not deferred in time, a portal admin supersedes it by hand 
 
 A pull request that only adds or changes tests for an existing REQ must not be tagged `[REQ-NNN]` in its title or commits. The tag tells CI the pull request produces that REQ's release, so CI starts a test execution and can create a draft release nobody intended. Use `Compliance-Record: REQ-NNN` for documentation that records evidence (below), and no REQ tag for test-only work. If a draft release was created by mistake, **defer** it; never supersede it.
 
-If `close-out-release.sh` finds the portal reporting the REQ in any status other than `released`, it stops with `Portal reports REQ-NNN as '<status>', not 'released'. Refusing to close out.` and changes nothing. This is intended: close out only after the portal says released. For a release that was deferred or superseded, no close-out is expected; do not loosen the check.
+If `close-out-release.sh` finds the portal reporting the REQ in any status other than `released`, it stops with `Portal reports REQ-NNN as '<status>', not 'released'. Refusing to close out.` and changes nothing. For `superseded` and `deferred` the message adds that no close-out is expected for such a release and names this section. This is intended: close out only after the portal says released. For a release that was deferred or superseded, no close-out is expected; do not loosen the check.
 
 The release PR must also include the validated declaration
 `compliance/standalone-housekeeping/STANDALONE-HOUSEKEEPING-vYYYY.MM.DD.json`.
