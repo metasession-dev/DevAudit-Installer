@@ -1127,7 +1127,7 @@ describe('runInstall — one fixture per onboarding preset (#1394)', () => {
       );
       try {
         const report = await runInstall({ path: dir, dryRun: false, nonInteractive: true, provider: makeFakeProvider() });
-        const failed = report.steps.filter((x) => x.status === 'failed');
+        const failed = report.steps.filter((x) => x.status === 'fail');
         expect(failed, `preset ${id}: ${failed.map((x) => x.step).join(', ')}`).toEqual([]);
         const written = JSON.parse(await fs.readFile(join(dir, 'sdlc-config.json'), 'utf-8')) as Record<string, unknown>;
         for (const [key, value] of Object.entries(PRESETS[id].config)) {

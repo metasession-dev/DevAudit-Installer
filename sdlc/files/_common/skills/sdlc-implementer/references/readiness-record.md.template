@@ -1,0 +1,13 @@
+<!-- Paste into compliance/evidence/REQ-XXX/test-execution-summary.md (DevAudit-Installer#1395). Replace every REPLACE. -->
+
+## Environment and data readiness
+
+| Level | Environment (URL or runner) | Commit under test | How the commit was verified | Ready? |
+| ----- | --------------------------- | ----------------- | --------------------------- | ------ |
+| Unit and integration | REPLACE | REPLACE | REPLACE | yes / no |
+| E2E | REPLACE | REPLACE | REPLACE | yes / no |
+| UAT | REPLACE | REPLACE | REPLACE | yes / no |
+
+- **Test data:** REPLACE: the seed or reset command, and the `e2e_data_isolation` mode in `sdlc-config.json`.
+- **Tools that matter:** REPLACE: runtime, browser and test runner versions.
+- **Not ready, and what was done:** REPLACE, or "Nothing was missing."

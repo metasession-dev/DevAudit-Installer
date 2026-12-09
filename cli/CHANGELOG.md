@@ -9,6 +9,7 @@ All notable changes to `@metasession.co/devaudit-cli` are documented here. The C
 - `contracts/entitlement.schema.json`: the one description of the `GET /api/entitlement` answer, tested against the CLI type, `check-entitlement.sh` and its own examples (#1392).
 - `scripts/uat-smoke.sh` and the `UAT smoke` workflow: publish a release candidate to the UAT registry and check UAT (health, refusals, entitled and Free answers, `npx` install); nightly when `UAT_SMOKE_ENABLED` is `true` (#1393).
 - One installed fixture per onboarding preset in the CLI tests, and a nightly run of the macOS and Windows legs on `develop` (#1394).
+- A test design technique per acceptance criterion (Implementation Plan template and `test-scope.md`) and an environment and data readiness section in `test-execution-summary.md` (template and skill step 5b.0). For a HIGH-risk REQ, `validate-compliance-artifacts.sh` fails a blank or unknown technique and warns when the column or section is absent (#1395).
 
 ### Documentation
 
