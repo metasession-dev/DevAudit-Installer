@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { setupServer } from 'msw/node';
 import { http, HttpResponse } from 'msw';
+import { load as yamlLoad } from 'js-yaml';
+import { PRESETS, PRESET_IDS } from '@metasession.co/devaudit-core';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const INSTALLER_ROOT = resolve(HERE, '..', '..');
@@ -1108,4 +1110,47 @@ describe('runInstall — native TS install against a node fixture', () => {
       await fs.rm(repoDir, { recursive: true, force: true });
     }
   }, 60_000);
+});
+
+// DevAudit-Installer#1394 — one installed fixture per onboarding preset. The presets-registry test renders each
+// preset's workflows from data; this installs each into a repository the way a consumer does, then checks what was
+// written: the preset's configuration survives the install, every generated workflow is valid YAML, and no `run:`
+// block exceeds the 20,000-byte limit (GitHub's own limit is 21,000).
+describe('runInstall — one fixture per onboarding preset (#1394)', () => {
+  for (const id of PRESET_IDS) {
+    it(`preset ${id} installs, keeps its configuration and generates valid workflows`, async () => {
+      const { runInstall } = await import('../src/install/index.js');
+      const dir = await buildNodeFixture();
+      await fs.writeFile(
+        join(dir, 'sdlc-config.json'),
+        JSON.stringify({ project_slug: 'fixture-app', stack: 'node', host: 'railway', node_version: '20', ...PRESETS[id].config }),
+      );
+      try {
+        const report = await runInstall({ path: dir, dryRun: false, nonInteractive: true, provider: makeFakeProvider() });
+        const failed = report.steps.filter((x) => x.status === 'failed');
+        expect(failed, `preset ${id}: ${failed.map((x) => x.step).join(', ')}`).toEqual([]);
+        const written = JSON.parse(await fs.readFile(join(dir, 'sdlc-config.json'), 'utf-8')) as Record<string, unknown>;
+        for (const [key, value] of Object.entries(PRESETS[id].config)) {
+          expect(written[key], `preset ${id}: ${key}`).toEqual(value);
+        }
+        const wfDir = join(dir, '.github', 'workflows');
+        const files = (await fs.readdir(wfDir)).filter((f) => f.endsWith('.yml'));
+        expect(files.length, `preset ${id} generated no workflows`).toBeGreaterThan(0);
+        for (const f of files) {
+          const doc = yamlLoad(await fs.readFile(join(wfDir, f), 'utf-8')) as { jobs?: Record<string, { steps?: Array<{ run?: string }> }> };
+          expect(doc && typeof doc === 'object', `${id}: ${f} is not a YAML mapping`).toBe(true);
+          for (const [job, def] of Object.entries(doc.jobs ?? {})) {
+            for (const step of def.steps ?? []) {
+              if (step.run) expect(Buffer.byteLength(step.run), `${id}: ${f} job ${job} has a run block over 20,000 bytes`).toBeLessThan(20_000);
+            }
+          }
+        }
+        // The two presets that gate on regression generate the regression workflow; the solo preset does not.
+        const hasRegression = files.includes('e2e-regression.yml');
+        expect(hasRegression, `preset ${id}: e2e-regression.yml`).toBe(PRESETS[id].config['e2e_regression_enabled'] === true);
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    }, 60_000);
+  }
 });

@@ -16,7 +16,7 @@
 | Suite | Command (from the repository root) | Runs in CI |
 | --- | --- | --- |
 | CLI types | `(cd cli && npx tsc --noEmit && npx tsc --noEmit -p tsconfig.test.json)` | Every pull request |
-| CLI unit and integration (117 files) | `(cd cli && npm test)` | Every pull request on Linux; macOS and Windows on a pull request into `main` |
+| CLI unit and integration (117 files) | `(cd cli && npm test)` | Every pull request on Linux; macOS and Windows on a pull request into `main` and nightly on `develop` |
 | Core types and unit (11 files) | `(cd core && npx tsc --noEmit && npm test)` | With the CLI tests |
 | Synced-script tests (58) | `for t in sdlc/files/_common/scripts/*.test.sh; do bash "$t" \|\| echo "FAIL $t"; done` | Some, in `Template Lint`; all of them in release validation |
 | Repository-script tests (18) | `for t in scripts/*.test.sh; do bash "$t" \|\| echo "FAIL $t"; done` | The same |
@@ -95,7 +95,7 @@ A defect is a GitHub issue labelled `bug`. A fix adds a test that fails without 
 ## 8. Known gaps
 
 - The cross-repository smoke is automated at the API level (`scripts/uat-smoke.sh`); the install and evidence-upload steps in the sandbox repository are still by hand.
-- No fresh-onboard fixture for each onboarding preset.
+- Each onboarding preset is installed into a fixture repository by `cli/test/install.test.ts` (presets A to D); it checks the configuration kept, valid YAML and the 20,000-byte `run:` limit. Layer 2b still has no per-preset scenario.
 - Synced and repository shell tests do not all run on every pull request.
 - A slow host can time out some Vitest tests; rerun on a quiet host before judging them.
 
