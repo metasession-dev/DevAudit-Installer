@@ -14,6 +14,10 @@ on:
       - 'contracts/scan-report.schema.json'
       - '.github/workflows/cli.yml'
   workflow_dispatch:
+  # Nightly on develop (DevAudit-Installer#1394): the macOS and Windows legs, so a platform failure shows the next
+  # morning, not on the release PR. A schedule runs the default branch's workflow file, so it checks out develop.
+  schedule:
+    - cron: '41 2 * * *'
   pull_request:
     branches: [main, develop]
 
@@ -25,7 +29,7 @@ jobs:
     name: Test (${{ matrix.os }} / node ${{ matrix.node }})
     # Linux runs on the self-hosted runner (CI_RUNNER_LABEL, default 'self-hosted'). The
     # macOS and Windows legs are GitHub-hosted and run only for a pull request into main
-    # (the release PR), a push to main and a manual dispatch, so a feature PR does not
+    # (the release PR), a push to main, a manual dispatch and the nightly run on develop, so a feature PR does not
     # wait for a hosted runner. They must be green on the release PR before tagging
     # (docs/devaudit-release-procedure.md, Phase 3). Only 'Test (linux / node 22)' is a
     # required check on develop and main.
@@ -33,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || github.base_ref == 'main' || github.ref == 'refs/heads/main') && '["linux", "macos-latest", "windows-latest"]' || '["linux"]') }}
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.base_ref == 'main' || github.ref == 'refs/heads/main') && '["linux", "macos-latest", "windows-latest"]' || '["linux"]') }}
         node: ['22']
     defaults:
       run:
@@ -43,6 +47,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
       - name: Detect CLI test-surface changes
         id: changes
         shell: bash

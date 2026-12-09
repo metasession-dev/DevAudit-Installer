@@ -1130,6 +1130,46 @@ run_validator
 assert_grep "a released REQ is not asked for a note" "ai-use-note.md is missing" 0
 cd "$WORKDIR"
 
+echo "Case TECH-1: a HIGH REQ needs a test design technique for every AC (#1395)"
+uat_fixture "$WORKDIR/casetech1" REQ-370 HIGH
+printf '%s\n' '| AC | Description | SRS | Technique |' '| --- | --- | --- | --- |' '| AC1 | a | REQ-A-001 | boundary values |' '| AC2 | b | REQ-A-002 | n/a — covered by AC1 |' > compliance/evidence/REQ-370/test-scope.md
+git add . && git commit -q --amend --no-edit
+run_validator
+assert_grep "techniques accepted" 'every AC in test-scope.md has a test design technique' 1
+assert_grep "no technique error" 'no valid test design technique' 0
+cd "$WORKDIR"
+
+echo "Case TECH-2: a blank or unknown technique on a HIGH REQ fails (#1395)"
+uat_fixture "$WORKDIR/casetech2" REQ-371 HIGH
+printf '%s\n' '| AC | Description | SRS | Technique |' '| --- | --- | --- | --- |' '| AC1 | a | REQ-A-001 | state transition |' '| AC2 | b | REQ-A-002 |  |' '| AC3 | c | REQ-A-003 | vibes |' > compliance/evidence/REQ-371/test-scope.md
+git add . && git commit -q --amend --no-edit
+run_validator
+assert_grep "the blank and the unknown are named" 'no valid test design technique for AC2, AC3' 1
+cd "$WORKDIR"
+
+echo "Case TECH-3: no Technique column warns on a HIGH REQ, and a MEDIUM REQ is not asked (#1395)"
+uat_fixture "$WORKDIR/casetech3" REQ-372 HIGH
+printf '%s\n' '| AC | Description | SRS |' '| --- | --- | --- |' '| AC1 | a | REQ-A-001 |' > compliance/evidence/REQ-372/test-scope.md
+git add . && git commit -q --amend --no-edit
+run_validator
+assert_grep "absent column is a warning" 'has no Technique column per AC' 1
+assert_grep "absent column is not an error" 'no valid test design technique' 0
+assert_grep "a missing readiness section is a warning" "has no '## Environment and data readiness' section" 1
+cd "$WORKDIR"
+uat_fixture "$WORKDIR/casetech4" REQ-373 MEDIUM
+git add . && git commit -q --amend --no-edit
+run_validator
+assert_grep "MEDIUM is not checked for a technique" 'Technique column' 0
+cd "$WORKDIR"
+
+echo "Case TECH-4: a readiness section satisfies the HIGH check (#1395)"
+uat_fixture "$WORKDIR/casetech5" REQ-374 HIGH
+printf '%s\n' '# Summary' '' '## Environment and data readiness' '' 'ready' > compliance/evidence/REQ-374/test-execution-summary.md
+git add . && git commit -q --amend --no-edit
+run_validator
+assert_grep "no readiness warning" 'Environment and data readiness' 0
+cd "$WORKDIR"
+
 echo
 echo "=== validate-compliance-artifacts.test.sh: $PASS passed, $FAIL failed ==="
 [ "$FAIL" -eq 0 ]

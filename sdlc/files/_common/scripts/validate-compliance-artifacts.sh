@@ -486,6 +486,44 @@ for REQ in $REQUIREMENTS; do
     fi
   fi
 
+  # DevAudit-Installer#1395 — HIGH risk: a test design technique for every AC, and an environment and data
+  # readiness section. A column or section that is absent is a warning (a REQ planned before the template had it);
+  # a technique that is blank or unknown is an error.
+  if printf '%s' "$(markdown_table_cell compliance/RTM.md "$REQ" Risk REQ-ID/ID Risk 2>/dev/null || true)" | grep -qiE 'HIGH'; then
+    TS="compliance/evidence/$REQ/test-scope.md"
+    if [ -f "$TS" ]; then
+      TECH_RESULT="$(awk -F'|' '
+        function trim(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
+        /^\|/ {
+          if (!intable) {
+            c = 0
+            for (i = 2; i < NF; i++) if (tolower(trim($i)) == "technique") c = i
+            h = tolower(trim($2)); if (c > 0 && h == "ac") { intable = 1; found = 1 }
+            next
+          }
+          if ($0 ~ /^\|[-: |]+\|?$/) next
+          id = trim($2)
+          if (id ~ /^AC[0-9]+/) {
+            t = tolower(trim($c))
+            if (t !~ /^(equivalence|boundary|state|decision|error guessing|risk|n\/a)/) bad = bad (bad == "" ? "" : ", ") id
+          }
+          next
+        }
+        { intable = 0 }
+        END { if (!found) print "ABSENT"; else if (bad != "") print "BAD " bad; else print "OK" }
+      ' "$TS")"
+      case "$TECH_RESULT" in
+        OK) echo "  OK: every AC in test-scope.md has a test design technique (HIGH risk)" ;;
+        BAD*) echo "  ERROR: HIGH-risk $REQ: no valid test design technique for ${TECH_RESULT#BAD } in $TS (equivalence partitioning, boundary values, state transition, decision table, error guessing, risk-based, or n/a — <reason>)"; EXIT_CODE=1 ;;
+        *) echo "  WARNING: HIGH-risk $REQ: $TS has no Technique column per AC (DevAudit-Installer#1395); add it from the Implementation Plan template" ;;
+      esac
+    fi
+    TES="compliance/evidence/$REQ/test-execution-summary.md"
+    if [ -f "$TES" ] && ! grep -qi '^## Environment and data readiness' "$TES"; then
+      echo "  WARNING: HIGH-risk $REQ: $TES has no '## Environment and data readiness' section (DevAudit-Installer#1395; references/readiness-record.md.template)"
+    fi
+  fi
+
   # Check implementation-plan.md for MEDIUM/HIGH risk (check RTM for risk level)
   RTM_RISK="$(markdown_table_cell \
     compliance/RTM.md "$REQ" Risk REQ-ID/ID Risk 2>/dev/null || true)"

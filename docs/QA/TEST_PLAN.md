@@ -16,7 +16,7 @@
 | Suite | Command (from the repository root) | Runs in CI |
 | --- | --- | --- |
 | CLI types | `(cd cli && npx tsc --noEmit && npx tsc --noEmit -p tsconfig.test.json)` | Every pull request |
-| CLI unit and integration (117 files) | `(cd cli && npm test)` | Every pull request on Linux; macOS and Windows on a pull request into `main` |
+| CLI unit and integration (117 files) | `(cd cli && npm test)` | Every pull request on Linux; macOS and Windows on a pull request into `main` and nightly on `develop` |
 | Core types and unit (11 files) | `(cd core && npx tsc --noEmit && npm test)` | With the CLI tests |
 | Synced-script tests (58) | `for t in sdlc/files/_common/scripts/*.test.sh; do bash "$t" \|\| echo "FAIL $t"; done` | Some, in `Template Lint`; all of them in release validation |
 | Repository-script tests (18) | `for t in scripts/*.test.sh; do bash "$t" \|\| echo "FAIL $t"; done` | The same |
@@ -61,7 +61,7 @@ Follow section H of the portal repository's `docs/QA/MANUAL_UAT.md`.
 
 **What it cannot prove:** the CI subscription check (`check-entitlement.sh`) runs only against `devaudit.ai` hosts and passes with a warning anywhere else. A lapsed organisation failing CI is therefore proven by that script's shell tests, not against UAT.
 
-**Which packages it uses:** today, the last published ones. Publishing a release candidate to UAT first (`publish-to-portal.sh` accepts `DEVAUDIT_PUBLISH_URL`) is not yet part of the procedure.
+**Which packages it uses:** a release candidate. Run `scripts/uat-smoke.sh publish-rc` (or the `UAT smoke` workflow with `publish_rc`) to publish an `-rc` of the five packages to the UAT registry, then `scripts/uat-smoke.sh check <rc>`: UAT is up, unauthenticated calls are refused, an entitled project is entitled, a Free organisation is not, and the rc installs from the UAT registry with `npx`. The `UAT smoke` workflow also runs the checks nightly against the packages already on UAT once `UAT_SMOKE_ENABLED` is `true`. Still by hand (section H of the portal's `MANUAL_UAT.md`): `devaudit install` stopping in the sandbox repository, and an evidence upload appearing on a UAT release.
 
 ## 6. A release, and its record
 
@@ -94,8 +94,8 @@ A defect is a GitHub issue labelled `bug`. A fix adds a test that fails without 
 
 ## 8. Known gaps
 
-- No automated cross-repository smoke, and no release candidate published to UAT.
-- No fresh-onboard fixture for each onboarding preset.
+- The cross-repository smoke is automated at the API level (`scripts/uat-smoke.sh`); the install and evidence-upload steps in the sandbox repository are still by hand.
+- Each onboarding preset is installed into a fixture repository by `cli/test/install.test.ts` (presets A to D); it checks the configuration kept, valid YAML and the 20,000-byte `run:` limit. Layer 2b still has no per-preset scenario.
 - Synced and repository shell tests do not all run on every pull request.
 - A slow host can time out some Vitest tests; rerun on a quiet host before judging them.
 

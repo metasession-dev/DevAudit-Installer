@@ -444,7 +444,7 @@ Reached only on the **tracked** route from Phase 0 (the issue is already fetched
 
 5b. **Extract `test-scope.md` and `test-plan.md` from the implementation plan (devaudit-installer#226).** After step 5, extract two artefacts from the plan into `compliance/evidence/REQ-XXX/` so CI's `validate-compliance-artifacts.sh` finds them in the expected location:
 
-   - **`compliance/evidence/REQ-XXX/test-scope.md`** — the AC table with SRS-IDs, risk class, and verification method per AC. Extracted from the plan's "Acceptance criteria" table.
+   - **`compliance/evidence/REQ-XXX/test-scope.md`** — the AC table with SRS-IDs, risk class, and verification method per AC. Extracted from the plan's "Acceptance criteria" table. Carry the plan's **Technique** column across: the test design technique that justifies the tests for each AC (equivalence partitioning, boundary values, state transition, decision table, error guessing, risk-based, or `n/a — <reason>`). For a HIGH-risk REQ every AC row must have one: `validate-compliance-artifacts.sh` fails a blank or unknown technique when the column is present and warns when it is absent (DevAudit-Installer#1395).
    - **`compliance/evidence/REQ-XXX/test-plan.md`** — the test file listing with AC coverage mapping: which test file covers which AC, test type (unit/integration/e2e), and whether each AC has at least one test. Extracted from the plan's "Test scope" section.
 
    These files are the CI validator's expected artefacts. Without them, `validate-compliance-artifacts.sh` fails and the pre-push hook blocks the push. The plan directory (`compliance/plans/REQ-XXX/`) retains the full plan; these are extracted subsets for CI validation.
@@ -625,6 +625,8 @@ Reached only on the **tracked** route from Phase 0 (the issue is already fetched
    ```
 
    If the validator fails, fix the summary before proceeding. E2E gate results must be one of: `PASS`, `FAIL`, `NOT_NEEDED` (with reason), or `SKIPPED` (with operator-approved rationale). The word "deferred" must never appear in `test-execution-summary.md` — not as a gate state, not in prose, not in final assessment. "Deferred to CI" and "Playwright browsers not installed locally" are environment issues, not gate states. The CI validator (`validate-test-summary.sh`) will reject any summary containing "deferred" or "browsers not installed" on PRs to main.
+
+5b.0. **Record environment and data readiness (DevAudit-Installer#1395).** For a HIGH-risk REQ, `test-execution-summary.md` carries a `## Environment and data readiness` section, written before the tests it describes were relied on: the environment each level ran in (URL or runner), the commit under test and how you verified it, the test data (seed or reset command, and the `e2e_data_isolation` mode), the tool versions that matter (runtime, browser), and anything that was not ready and what was done about it. Use the template `references/readiness-record.md.template`. The validator warns when a HIGH-risk summary has no such section. It is the 29119 environment and data readiness record; it needs no new evidence file.
 
 5b.1. **Render the Test Executions table from the portal's execution read model when available (devaudit-installer#394).** Do not hand-build execution rows from uploaded artefacts if the portal exposes first-class test execution records. Read the executions with the viewer key, save the JSON, and render the markdown table with (the renderer accepts the `devaudit release status --json` output as well as a release-journey payload, devaudit-installer#1199):
 

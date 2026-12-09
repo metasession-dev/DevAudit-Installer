@@ -28,6 +28,8 @@ authored_at: "REPLACE — YYYY-MM-DD"
 | **GDPR Art. 25** Data protection by design and by default | Per-purpose data flows; minimisation; lawful basis; retention. **Required for any REQ that processes personal data; explicit "no personal data" callout if not.** |
 | **EU AI Act Art. 11** Technical documentation (Annex IV)  | When the REQ touches AI / model behaviour: model provenance, prompt sources, oversight path. **Explicit "no AI in scope" callout if not.**                        |
 
+The clause labels here (`ISO 29119 §3.4`) are DevAudit's own framework mapping (`contracts/frameworks/iso-29119.json`, id `ISO29119.3.4`), used by `devaudit scan` and the portal. They are not quotations of the published standard's numbering; check any external claim against the licensed standard.
+
 Each section below maps to one (or more) of these clauses. Don't delete sections — mark with "N/A — <reason>" if the clause genuinely doesn't apply.
 
 ## 1. Goal + acceptance criteria
@@ -55,9 +57,11 @@ If you can't phrase an AC in Given/When/Then because no UI surface delivers the 
 
 - **Acceptance criteria:**
 
-| AC  | Description                                | SRS item it traces to                                                                   |
-| --- | ------------------------------------------ | --------------------------------------------------------------------------------------- |
-| AC1 | REPLACE — one-line Given/When/Then journey | REQ-AREA-NNN (existing) / REQ-AREA-NNN (new — propose stub) / `@srs-deferred: <reason>` |
+| AC  | Description                                | SRS item it traces to                                                                   | Technique                                                                  |
+| --- | ------------------------------------------ | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| AC1 | REPLACE — one-line Given/When/Then journey | REQ-AREA-NNN (existing) / REQ-AREA-NNN (new — propose stub) / `@srs-deferred: <reason>` | REPLACE — one of the techniques below, or `n/a — <reason>`                 |
+
+**Technique** (ISO/IEC 29119-4 test design): the technique that justifies the tests for the AC. Use one of **equivalence partitioning** (classes of input), **boundary values** (limits: counts, lengths, days, sizes), **state transition** (statuses and the moves between them), **decision table** (combinations of conditions: plan × role × setting), **error guessing** (known weak spots, past defects), or **risk-based** (depth chosen by the risk class). A HIGH-risk REQ needs one for every AC; `validate-compliance-artifacts.sh` checks the column.
 | AC2 | REPLACE                                    | REPLACE                                                                                 |
 | …   |                                            |                                                                                         |
 

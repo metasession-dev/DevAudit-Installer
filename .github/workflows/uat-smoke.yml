@@ -1,0 +1,47 @@
+# DevAudit-Installer#1393 — release-candidate smoke against the portal's UAT deployment (scripts/uat-smoke.sh).
+#
+# Nightly: the API-level checks against the UAT portal with the packages already there (no publish: registry versions
+# are immutable, so a nightly publish would pile up release candidates). Before a release: run it by hand with
+# `publish_rc` to publish an -rc of the five packages to UAT first, then check that version.
+#
+# Off until the repository variable UAT_SMOKE_ENABLED is 'true'. Secrets: DEVAUDIT_UAT_API_KEY (an entitled UAT
+# project), DEVAUDIT_UAT_FREE_KEY (a Free organisation's), DEVAUDIT_UAT_READ_TOKEN (reads the UAT registry),
+# DEVAUDIT_UAT_PUBLISH_TOKEN (publish_rc only). Repository variable DEVAUDIT_UAT_URL overrides the UAT address.
+name: UAT smoke
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      publish_rc:
+        description: 'Publish an -rc of the packages to UAT first, then check that version'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uat-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    if: ${{ vars.UAT_SMOKE_ENABLED == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'self-hosted' }}
+    timeout-minutes: 45
+    env:
+      DEVAUDIT_UAT_URL: ${{ vars.DEVAUDIT_UAT_URL || 'https://devaudit-uat.ostendo.io' }}
+      DEVAUDIT_UAT_API_KEY: ${{ secrets.DEVAUDIT_UAT_API_KEY }}
+      DEVAUDIT_UAT_FREE_KEY: ${{ secrets.DEVAUDIT_UAT_FREE_KEY }}
+      DEVAUDIT_UAT_READ_TOKEN: ${{ secrets.DEVAUDIT_UAT_READ_TOKEN }}
+      DEVAUDIT_PUBLISH_TOKEN: ${{ secrets.DEVAUDIT_UAT_PUBLISH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish a release candidate to UAT
+        if: ${{ inputs.publish_rc }}
+        id: rc
+        run: echo "version=$(bash scripts/uat-smoke.sh publish-rc | tail -1)" >> "$GITHUB_OUTPUT"
+      - name: Smoke checks against UAT
+        run: bash scripts/uat-smoke.sh check "${{ steps.rc.outputs.version }}"
