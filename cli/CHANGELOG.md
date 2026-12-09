@@ -4,6 +4,10 @@ All notable changes to `@metasession.co/devaudit-cli` are documented here. The C
 
 ## [Unreleased]
 
+### Added
+
+- `contracts/entitlement.schema.json`: the one description of the `GET /api/entitlement` answer, tested against the CLI type, `check-entitlement.sh` and its own examples (#1392).
+
 ### Documentation
 
 - Absorbed and deferred releases (#1388): `change-workflows.md`, `release-lineage-producer-contract.md`, `compliance-gates.md` and the sdlc-implementer skill now say that the portal supersedes at close-out only predecessors already deferred, so defer them first; how to supersede by hand; that a test-only PR must not carry `[REQ-NNN]`; and what `close-out-release.sh` does when the portal status is not `released`.

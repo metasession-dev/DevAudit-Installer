@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/metasession-dev/devaudit/main/contracts/entitlement.schema.json",
+  "title": "DevAudit entitlement answer",
+  "description": "The 200 answer of GET /api/entitlement: whether an organisation may use the SDLC. The portal alone decides. Read by check-entitlement.sh (CI), `devaudit install`, `devaudit doctor`. Other statuses (401, 402, 403, 404) are not described here: the CLI reads `message ?? error` from their body.",
+  "type": "object",
+  "required": ["entitled"],
+  "properties": {
+    "entitled": { "type": "boolean", "description": "True when the organisation has an active paid plan or trial." },
+    "organisationId": { "type": "string", "minLength": 1 },
+    "organisationSlug": { "type": "string", "minLength": 1 },
+    "planId": { "type": "string", "minLength": 1, "description": "The plan id, for example free, team, pro." },
+    "trialEndsAt": { "type": ["string", "null"], "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T", "description": "ISO timestamp while a trial runs, else null or absent." },
+    "message": { "type": "string", "description": "The sentence to show a person when entitled is false; the portal writes it." }
+  },
+  "if": { "properties": { "entitled": { "const": true } }, "required": ["entitled"] },
+  "then": { "required": ["organisationSlug", "planId"] },
+  "additionalProperties": true,
+  "examples": [
+    { "entitled": true, "organisationId": "org_1", "organisationSlug": "acme", "planId": "team" },
+    { "entitled": true, "organisationId": "org_1", "organisationSlug": "acme", "planId": "team", "trialEndsAt": "2027-12-01T00:00:00.000Z" },
+    { "entitled": false, "organisationId": "org_2", "organisationSlug": "free-org", "planId": "free", "message": "Your DevAudit subscription has ended. Renew it at https://devaudit.ai/billing." }
+  ]
+}

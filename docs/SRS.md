@@ -975,6 +975,7 @@ dependencies (tier 3) — which is exactly the coverage the current unit-only su
 | REQ-CLI-DOCTOR-039           | `ci-pipeline` check: leftovers from before the single CI pipeline (a replaced workflow, a retired key, a Playwright guard on the old workflow name); informational (#1335) | Should   | `cli/src/commands/doctor-ci-pipeline.ts` |
 | REQ-FRAMEWORK-LICENCE-001    | Proprietary licence, one for the whole repository and every package; shipped docs link only to public documents (`docs/public-docs.txt`) on devaudit.ai and never to this repository; `check-no-private-links.sh` enforces it (#1346 WP1) | Must     | `LICENSE`, `docs/public-docs.txt`, `scripts/check-no-private-links.sh` |
 | REQ-FRAMEWORK-ENTITLEMENT-001 | `check-entitlement.sh` in the `plan` job of `ci.yml`: reads `entitled` from `GET /api/entitlement`; a missing key, a missing base URL or anything but entitled fails `Quality Gates`; a portal outage (no answer, timeout, 5xx) passes with a warning (#1346 D2, WP2) | Must     | `sdlc/files/_common/scripts/check-entitlement.sh`, `sdlc/files/ci/fragments/plan-job.yml.template` |
+| REQ-FRAMEWORK-ENTITLEMENT-003 | One entitlement contract (`contracts/entitlement.schema.json`) describes the answer of `GET /api/entitlement`; the CLI type, `check-entitlement.sh` and the schema examples are tested against it, and the portal validates its route output against its copy (#1392) | Should   | `contracts/entitlement.schema.json`, `cli/test/entitlement-contract.test.ts` |
 | REQ-FRAMEWORK-ENTITLEMENT-002 | `check-release-approval.yml` has no bootstrap pass: an unset API key secret or a project the portal does not know fails with instructions (#1346 D3, WP2) | Must     | `sdlc/files/ci/check-release-approval.yml.template` |
 | REQ-CLI-ENTITLEMENT-001      | `install` refuses an organisation without a paid plan before creating the project; `doctor` has a `subscription` check; `auth login` writes the npm config for the portal registry and `auth logout` removes it (#1346 D4, WP3) | Must     | `cli/src/install/`, `cli/src/commands/doctor*.ts`, `cli/src/commands/auth/` |
 | REQ-FRAMEWORK-DISTRIBUTION-001 | Packages are published to the portal (`POST /api/packages/publish`) and the allowlisted docs with each release (`POST /api/docs/publish`), never to public npm; `publishConfig.registry` points at the portal; no `--provenance` (#1346 D5, D6, WP4) | Must     | `.github/workflows/release.yml`, `docs/public-docs.txt` |
@@ -2325,6 +2326,13 @@ Command registration: `cli/src/index.ts` (`main`). Installer-root / template-sou
 - **Source:** `sdlc/files/ci/check-release-approval.yml.template`.
 - **Given** the approval check **Then** an unset API key secret, and a project that both endpoints answer 404 for, fail with instructions instead of passing; the `BOOTSTRAP_MODE` variable and its step conditions are gone. A 402 from an evidence upload (`upload-evidence.sh`, `ci-upload.ts`) prints the portal's `message ?? error` before failing as before.
 - **Fixtures/env:** `cli/test/release-approval-gate-behavior.test.ts`; `upload-evidence.test.sh`; `cli/test/ci-upload-402.test.ts`.
+
+#### REQ-FRAMEWORK-ENTITLEMENT-003 — One entitlement contract (#1392)
+
+- **Priority:** Should.
+- **Source:** `contracts/entitlement.schema.json`; `cli/src/lib/devaudit-api.ts` (`Entitlement`); `sdlc/files/_common/scripts/check-entitlement.sh`.
+- **Given** the schema **Then** `entitled` (boolean) is required; `organisationSlug` and `planId` are required when `entitled` is true, because CI prints them; `organisationId`, `trialEndsAt` (timestamp or null) and `message` are optional; extra fields are allowed. **Given** the schema's examples **Then** each validates, and `check-entitlement.sh` passes an entitled one naming its plan and organisation and fails a not-entitled one with its message. **Given** a field is added to the CLI `Entitlement` type **Then** the test fails until the schema lists it. The portal keeps a copy and validates its route output against it.
+- **Fixtures/env:** `cli/test/entitlement-contract.test.ts` (ajv, a stand-in `curl`).
 
 #### REQ-CLI-ENTITLEMENT-001 — The CLI knows the subscription (#1346 D4, WP3)
 
