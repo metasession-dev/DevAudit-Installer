@@ -1,3 +1,5 @@
+import { promises as fs } from 'node:fs';
+import { join } from 'node:path';
 import { execa } from 'execa';
 import type { CheckResult, Finding } from '../lib/doctor-types.js';
 import {
@@ -480,6 +482,59 @@ export async function checkStaleDeferrals(ctx: DeferralContext): Promise<CheckRe
   });
 }
 
+/** #1390 — a ticket the repository moved to superseded-releases/ whose portal release is not superseded. */
+export async function checkSupersededTicketSync(ctx: DeferralContext): Promise<CheckResult> {
+  const name = 'superseded-ticket-sync';
+  return safe(name, async () => {
+    const dir = join(ctx.repoRoot, 'compliance', 'superseded-releases');
+    let files: string[];
+    try {
+      files = (await fs.readdir(dir)).sort();
+    } catch {
+      return skipped(name, 'no compliance/superseded-releases/');
+    }
+    const superseded: Array<{ version: string; by: string | null }> = [];
+    for (const f of files) {
+      const m = f.match(/^RELEASE-TICKET-(REQ-[0-9]+)\.md$/);
+      if (!m?.[1]) continue;
+      const text = await fs.readFile(join(dir, f), 'utf-8').catch(() => '');
+      if (!/^\*\*Status:\*\*\s*SUPERSEDED/m.test(text)) continue;
+      const by = /^\*\*Superseded by:\*\*\s*(\S+)/m.exec(text)?.[1] ?? null;
+      superseded.push({ version: m[1], by });
+    }
+    if (superseded.length === 0) return result(name, [], 'no superseded ticket to compare');
+    if (!ctx.portal) return skipped(name, ctx.portalNote);
+    const notes: string[] = [];
+    const findings: Finding[] = [];
+    for (const t of superseded) {
+      const lookup = await lookupOnce(ctx, t.version);
+      if (lookup.kind === 'unavailable') {
+        notes.push(`${t.version}: portal ${lookup.reason}`);
+        continue;
+      }
+      // not-found: nothing on the portal to disagree with. released: a REQ reused after its original scope was superseded.
+      if (lookup.kind !== 'found' || lookup.release.status === 'superseded' || lookup.release.status === 'released') continue;
+      const successor = t.by ? ` into ${t.by}` : '';
+      findings.push({
+        subject: t.version,
+        detail: `${t.version}: the repository marks the ticket SUPERSEDED${successor} but the portal release is '${lookup.release.status}'. The portal supersedes at the successor's close-out only a predecessor that was already deferred; a portal admin supersedes this one by hand (docs/change-workflows.md, "Absorbed and deferred releases")`,
+        remediation: {
+          id: 'supersede-on-portal',
+          // Guidance: the supersede is an admin session call, so doctor never makes it.
+          tier: 'C',
+          summary: `Ask a portal admin to supersede ${t.version}${successor}`,
+          plan: [
+            `PATCH /api/releases/${lookup.release.id ?? '<id>'} with {"status":"superseded","supersededByReleaseId":"<successor id>","reason":"Absorbed${successor}"} (signed-in admin session, not a token)`,
+          ],
+          needsPortal: true,
+          data: { version: t.version, ...(lookup.release.id ? { releaseId: lookup.release.id } : {}), portalStatus: lookup.release.status },
+        },
+      });
+    }
+    return result(name, findings, 'every SUPERSEDED ticket is superseded on the portal', [...new Set(notes)]);
+  });
+}
+
 export async function runDeferralChecks(ctx: DeferralContext): Promise<readonly CheckResult[]> {
   return [
     await checkClosedReleasePr(ctx),
@@ -489,5 +544,6 @@ export async function runDeferralChecks(ctx: DeferralContext): Promise<readonly 
     await checkDeferredTicketNotOnPortal(ctx),
     await checkPortalDeferredNotInTicket(ctx),
     await checkStaleDeferrals(ctx),
+    await checkSupersededTicketSync(ctx),
   ];
 }
