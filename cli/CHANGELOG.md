@@ -17,6 +17,9 @@ All notable changes to `@metasession.co/devaudit-cli` are documented here. The C
 - `scripts/uat-smoke.sh` and the `UAT smoke` workflow: publish a release candidate to the UAT registry and check UAT (health, refusals, entitled and Free answers, `npx` install); nightly when `UAT_SMOKE_ENABLED` is `true` (#1393).
 - One installed fixture per onboarding preset in the CLI tests, and a nightly run of the macOS and Windows legs on `develop` (#1394).
 - A test design technique per acceptance criterion (Implementation Plan template and `test-scope.md`) and an environment and data readiness section in `test-execution-summary.md` (template and skill step 5b.0). For a HIGH-risk REQ, `validate-compliance-artifacts.sh` fails a blank or unknown technique and warns when the column or section is absent (#1395).
+- `scripts/uat-rehearsal.sh`: rehearse a release on UAT (publish an rc, smoke check, a Free user's install stops and an entitled user's dry-run install completes in a throwaway repository) and write the readiness record (#1399).
+- `scripts/post-release-verify.sh` and the `Post-release verification` workflow: after a release, check the six packages on the registry, the GitHub release, a clean `npx` install, that each published document is on the portal's `/docs`, and a dry-run install from the published package; the record goes on the release issue (#1399).
+- `scripts/release-watch.sh` and the `Release watch` workflow: each consumer's first pull request and issues that mention the new version, as one updating comment on the release issue (#1399).
 
 ### Documentation
 
