@@ -186,13 +186,20 @@ gate_warns() {
 
 # ---- gate: smoke --------------------------------------------------------------------------------------------------------
 gate_smoke() {
-  [ -n "$REHEARSAL" ] || { set_gate smoke PENDING "no rehearsal record: run scripts/uat-rehearsal.sh and pass --rehearsal-record"; return; }
+  [ -n "$REHEARSAL" ] || { set_gate smoke PENDING "no rehearsal record: run scripts/uat-rehearsal.sh --rc <rc> --record FILE and pass --rehearsal-record"; return; }
   [ -f "$REHEARSAL" ] || { set_gate smoke FAIL "$REHEARSAL does not exist"; return; }
-  local result rc
-  result="$(jq -r '.result // empty' "$REHEARSAL" 2>/dev/null)"; rc="$(jq -r '.rc // empty' "$REHEARSAL" 2>/dev/null)"
-  [ "$result" = passed ] || { set_gate smoke FAIL "the rehearsal record says '${result:-nothing}', not 'passed'"; return; }
-  case "$rc" in "$VERSION"-rc*) ;; *) set_gate smoke FAIL "the rehearsal was of '$rc', not a release candidate of $VERSION"; return ;; esac
-  set_gate smoke PASS "release candidate $rc passed the UAT rehearsal (UAT portal $(jq -r '.uatPortalCommit // "commit unknown"' "$REHEARSAL" | cut -c1-12))"
+  local result fails skips rc commit
+  result="$(sed -nE 's/^Result: \*\*([A-Z]+)\*\*.*/\1/p' "$REHEARSAL" | head -1)"
+  fails="$(sed -nE 's/^Result: .*\(([0-9]+) failed, ([0-9]+) skipped\).*/\1/p' "$REHEARSAL" | head -1)"
+  skips="$(sed -nE 's/^Result: .*\(([0-9]+) failed, ([0-9]+) skipped\).*/\2/p' "$REHEARSAL" | head -1)"
+  rc="$(sed -nE 's/^- Release candidate: (.*)$/\1/p' "$REHEARSAL" | head -1)"
+  commit="$(sed -nE 's/^- Portal: .*commit ([0-9a-f]+).*$/\1/p' "$REHEARSAL" | head -1)"
+  [ "$result" = PASS ] || { set_gate smoke FAIL "the rehearsal record says '${result:-nothing}', not PASS"; return; }
+  case "$rc" in "$VERSION"-rc*) ;; *) set_gate smoke FAIL "the rehearsal was of '${rc:-no release candidate}', not a release candidate of $VERSION"; return ;; esac
+  if [ "${skips:-0}" -gt 0 ] && [ -z "$(disposition_for smoke:skipped)" ]; then
+    set_gate smoke PENDING "rehearsal of $rc passed with $skips step(s) SKIPPED (a skipped step is not a pass): write why in the dispositions file (smoke:skipped: why)"; return
+  fi
+  set_gate smoke PASS "release candidate $rc passed the UAT rehearsal (${fails:-0} failed, ${skips:-0} skipped${skips:+, dispositioned}; UAT portal commit ${commit:0:12})"
 }
 
 # ---- gate: dependencies ---------------------------------------------------------------------------------------------------

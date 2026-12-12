@@ -2380,7 +2380,7 @@ Command registration: `cli/src/index.ts` (`main`). Installer-root / template-sou
 - **Given** release-validation results **Then** they only count when `--validated-sha` equals the release PR's head, they contain consumer and layer 2b rows and no FAIL, and no consumer is named in the output or the record.
 - **Given** a WARN, open `bug` issue or Dependabot alert **Then** only a non-blank written disposition (`--dispositions` file: `warn:<check>: why`, `defect:#N: why`, `dependency:alerts: why`) clears it; the script never decides these.
 - **Given** the run **Then** it writes the Test record of `TEST_PLAN.md` §6 (path `--record`) with a blank `Go / no-go` for the maintainer; it never tags, publishes or merges.
-- **Fixtures/env:** `scripts/release-gate.test.sh` (stub gh and npm; 65 cases, including a contract check that `release-gates.tsv` and the §4 table list the same gates), run by Template Lint.
+- **Fixtures/env:** `scripts/release-gate.test.sh` (stub gh and npm; 68 cases, including a contract check that `release-gates.tsv` and the §4 table list the same gates), run by Template Lint.
 
 #### REQ-CLI-INSTALL-PRESET-001 — A fixture per onboarding preset, and platform legs nightly (#1394)
 

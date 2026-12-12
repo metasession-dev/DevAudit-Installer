@@ -47,6 +47,10 @@ SHA="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 REPO_DIR="$WORK/repo"; VAL="$WORK/val"; REH="$WORK/rehearsal.json"; DISP="$WORK/dispositions.md"; REC="$WORK/record.md"
 PKGS="plugin-sdk core cli sdlc plugins/devaudit-plugin-prisma plugins/devaudit-plugin-evidence-export"
 
+rehearsal() { # rc result fails skips: a record as scripts/uat-rehearsal.sh writes it
+  printf '### Environment and data readiness: UAT rehearsal\n\nResult: **%s** (%s failed, %s skipped) · 2026-12-15T10:00Z\n\n- Release candidate: %s\n- Portal: https://uat.example.test, commit bbbbbbbbbbbbbbbb\n' "$2" "$3" "$4" "$1" > "$REH"
+}
+
 reset() {
   rm -rf "$REPO_DIR" "$VAL" "$STUB"; mkdir -p "$REPO_DIR" "$VAL" "$STUB"
   git -C "$REPO_DIR" init -q; git -C "$REPO_DIR" config user.email t@example.test; git -C "$REPO_DIR" config user.name t
@@ -60,7 +64,7 @@ reset() {
   printf 'npm error code E404\n' > "$STUB/npm_view"
   : > "$STUB/issues"
   printf 'target\tcheck\tresult\tdetail\ninstaller\tvitest\tPASS\tok\ninstaller\tpackage-contents\tPASS\tok\nfixture:node\tfirst-sync\tPASS\tok\nsecretconsumer\tworkflows-parse\tPASS\tok\nsecretconsumer\t2b:approval-gate\tPASS\tok\n' > "$VAL/results.tsv"
-  printf '{"result":"passed","rc":"2.1.0-rc.20261215100000","uatPortalCommit":"bbbbbbbbbbbbbbbb"}\n' > "$REH"
+  rehearsal 2.1.0-rc.20261215100000 PASS 0 0
   : > "$DISP"
 }
 run() { env PATH="$BIN:$PATH" STUB="$STUB" bash "$SCRIPT" "$@" --root "$REPO_DIR" --repo org/repo --record "$REC" 2>&1; }
@@ -147,8 +151,11 @@ out="$(good)"; rc=$?; check "a blank reason is not a disposition" "3" "$rc"
 
 echo "release-gate.sh: the UAT rehearsal"
 reset; out="$(run 2.1.0 --pr 7 --validation-dir "$VAL" --validated-sha "$SHA" --dispositions "$DISP" --confirmed-version 2.1.0)"; rc=$?; check "no rehearsal record is pending" "3" "$rc"
-reset; printf '{"result":"failed","rc":"2.1.0-rc.1"}\n' > "$REH"; out="$(good)"; rc=$?; check "a failed rehearsal fails" "1" "$rc"
-reset; printf '{"result":"passed","rc":"2.0.0-rc.1"}\n' > "$REH"; out="$(good)"; rc=$?; check "a rehearsal of another version's candidate fails" "1" "$rc"
+reset; rehearsal 2.1.0-rc.1 FAIL 1 0; out="$(good)"; rc=$?; check "a failed rehearsal fails" "1" "$rc"
+reset; rehearsal 2.0.0-rc.1 PASS 0 0; out="$(good)"; rc=$?; check "a rehearsal of another version's candidate fails" "1" "$rc"
+
+reset; rehearsal 2.1.0-rc.20261215100000 PASS 0 1; out="$(good)"; rc=$?; check "a rehearsal with a skipped step and no reason is pending" "3" "$rc"; contains "and says a skip is not a pass" "not a pass" "$out"
+printf 'smoke:skipped: the evidence-push step is not automated yet (#1399)\n' > "$DISP"; out="$(good)"; rc=$?; check "with the reason written it passes" "0" "$rc"
 
 echo "release-gate.sh: dependencies and defects"
 reset; printf '{"metadata":{"vulnerabilities":{"high":1,"critical":0}}}\n' > "$STUB/audit.json"
