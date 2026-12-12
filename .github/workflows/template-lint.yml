@@ -52,6 +52,9 @@ on:
       - 'scripts/post-release-verify.test.sh'
       - 'scripts/release-watch.sh'
       - 'scripts/release-watch.test.sh'
+      - 'scripts/release-gate.sh'
+      - 'scripts/release-gate.test.sh'
+      - 'scripts/release-gates.tsv'
       - 'scripts/publish-public-docs.sh'
       - 'scripts/publish-public-docs.test.sh'
       - 'scripts/verify-npm-publication.sh'
@@ -100,6 +103,9 @@ on:
       - 'scripts/post-release-verify.test.sh'
       - 'scripts/release-watch.sh'
       - 'scripts/release-watch.test.sh'
+      - 'scripts/release-gate.sh'
+      - 'scripts/release-gate.test.sh'
+      - 'scripts/release-gates.tsv'
       - 'scripts/publish-public-docs.sh'
       - 'scripts/publish-public-docs.test.sh'
       - 'scripts/verify-npm-publication.sh'
@@ -292,6 +298,7 @@ jobs:
           bash scripts/uat-rehearsal.test.sh
           bash scripts/post-release-verify.test.sh
           bash scripts/release-watch.test.sh
+          bash scripts/release-gate.test.sh
           bash scripts/publish-public-docs.test.sh
           bash scripts/verify-npm-publication.test.sh
 

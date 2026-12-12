@@ -1,0 +1,15 @@
+# The pre-release gates, once (DevAudit-Installer#1399, R1). Columns, tab-separated:
+#   id          the gate's id: scripts/release-gate.sh reports each as `id`, and the test record is rendered from this list
+#   kind        auto = a script decides; person = a person decides, the script only shows what is outstanding
+#   plan_label  the gate's first cell in the table of docs/QA/TEST_PLAN.md section 4; scripts/release-gate.test.sh fails
+#               when this list and that table disagree, so a gate cannot be added or dropped from one without the other
+#   record_row  the row of the pull request's Test record the gate fills in
+checks	auto	Required checks on the release pull request (`Test (linux / node 22)`, `Semgrep`, `Template Lint`, consumer names, `Enforce GitFlow`, `Package contents`)	Required checks on the head commit
+legs	auto	macOS and Windows legs	macOS and Windows legs
+validation	auto	Release validation	Release validation (PASS / WARN / FAIL)
+warns	person	Layer 2b coverage	WARN dispositions
+smoke	auto	Cross-repository smoke	Cross-repository smoke (who, when)
+dependencies	auto	Dependencies	Dependency and security step
+defects	person	Open defects	Open defects
+version	auto	Version and changelog	Version and changelog
+confirm	person	The version, and go / no-go	The version (confirmed by the maintainer)
