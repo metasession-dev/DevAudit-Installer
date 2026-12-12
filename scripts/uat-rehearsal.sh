@@ -7,8 +7,10 @@
 #   1. publish an -rc of the packages to the UAT registry (scripts/uat-smoke.sh publish-rc), unless --rc names one
 #   2. scripts/uat-smoke.sh check <rc>: health, refusals, entitled and Free answers, npx install of the rc
 #   3. the seam, in a throwaway repository, from the rc:
-#        a. a Free user's `devaudit install` stops, exits non-zero and writes no files
-#        b. an entitled user's `devaudit install --dry-run` completes
+#        a. a Free user's PAT is accepted and `devaudit install --dry-run` completes, writing no files
+#        b. an entitled user's PAT is accepted and `devaudit install --dry-run` completes, writing no files
+#      A dry run does not create a project, which is where the portal's plan limit stops a Free organisation (402), so the
+#      Free outcome itself is asserted by the entitlement answer in step 2 (entitled:false), not here.
 #   4. the readiness record: the rc, the portal commit from /api/health, the tool versions
 # Fails closed: any FAIL exits 1. A step whose credential is missing is SKIP in the record and is never a pass.
 # Never production: uat-smoke.sh refuses devaudit.ai hosts, and so does this script.
@@ -63,26 +65,35 @@ fi
 # npx of the rc from the UAT registry, in a clean HOME.
 cli() { # <dir> <args...>
   local d="$1"; shift
-  (cd "$d" && HOME="$TMP/home" NPM_CONFIG_USERCONFIG="$NPMRC" DEVAUDIT_BASE_URL="$URL" npx --yes "@metasession.co/devaudit-cli@${RC}" "$@" 2>&1)
+  # install ignores the DEVAUDIT_BASE_URL variable and defaults to production, so --base-url is always passed.
+  (cd "$d" && HOME="$TMP/home" NPM_CONFIG_USERCONFIG="$NPMRC" npx --yes "@metasession.co/devaudit-cli@${RC}" "$@" 2>&1)
 }
-repo() { local r="$TMP/$1"; mkdir -p "$r"; git -C "$r" init -q; git -C "$r" -c user.email=rehearsal@example.test -c user.name=rehearsal commit -q --allow-empty -m init; echo "$r"; }
+# A throwaway repository that install can detect: a stack file and a GitHub-shaped remote (nothing is contacted).
+repo() {
+  local r="$TMP/$1"; mkdir -p "$r"; git -C "$r" init -q
+  echo '{"name":"rehearsal","version":"1.0.0","private":true}' > "$r/package.json"
+  git -C "$r" remote add origin https://github.com/example-org/rehearsal.git
+  git -C "$r" add -A; git -C "$r" -c user.email=rehearsal@example.test -c user.name=rehearsal commit -q -m init; echo "$r"
+}
 
 echo "== 3. The seam: install against UAT, in a throwaway repository"
 if [ -z "$RC" ] || [ -z "${DEVAUDIT_UAT_READ_TOKEN:-}" ]; then
   skip "seam: install" "needs the rc and DEVAUDIT_UAT_READ_TOKEN"
 else
   printf '@metasession.co:registry=%s/api/npm/\n//%s/api/npm/:_authToken=%s\n' "$URL" "${URL#*://}" "$DEVAUDIT_UAT_READ_TOKEN" > "$NPMRC"
-  if [ -z "${DEVAUDIT_UAT_FREE_TOKEN:-}" ]; then skip "a Free user's install stops" "DEVAUDIT_UAT_FREE_TOKEN is not set"; else
+  if [ -z "${DEVAUDIT_UAT_FREE_TOKEN:-}" ]; then skip "a Free user's dry-run install" "DEVAUDIT_UAT_FREE_TOKEN is not set"; else
     r="$(repo free)"
-    out="$(cli "$r" install "$r" --yes --compliance none --token "$DEVAUDIT_UAT_FREE_TOKEN")"; rc=$?
+    out="$(cli "$r" install "$r" --dry-run --yes --compliance none --base-url "$URL" --token "$DEVAUDIT_UAT_FREE_TOKEN")"; rc=$?
     written="$(cd "$r" && git status --porcelain | wc -l | tr -d ' ')"
-    if [ "$rc" != 0 ] && [ "$written" = 0 ]; then pass "a Free user's install stops" "exit $rc, no files written: $(printf '%s' "$out" | tail -1 | head -c 160)"
-    else fail "a Free user's install stops" "exit $rc, $written file(s) written"; fi
+    if [ "$rc" = 0 ] && [ "$written" = 0 ]; then pass "a Free user's dry-run install" "PAT accepted, exit 0, no files written"
+    else fail "a Free user's dry-run install" "exit $rc, $written file(s) written: $(printf '%s' "$out" | grep -v 'npm notice' | tail -2 | tr '\n' ' ' | head -c 200)"; fi
   fi
-  if [ -z "${DEVAUDIT_UAT_USER_TOKEN:-}" ]; then skip "an entitled user's install completes" "DEVAUDIT_UAT_USER_TOKEN is not set"; else
+  if [ -z "${DEVAUDIT_UAT_USER_TOKEN:-}" ]; then skip "an entitled user's dry-run install" "DEVAUDIT_UAT_USER_TOKEN is not set"; else
     r="$(repo entitled)"
-    out="$(cli "$r" install "$r" --dry-run --yes --compliance none --token "$DEVAUDIT_UAT_USER_TOKEN")"; rc=$?
-    if [ "$rc" = 0 ]; then pass "an entitled user's install --dry-run completes" "exit 0"; else fail "an entitled user's install --dry-run completes" "exit $rc: $(printf '%s' "$out" | tail -2 | tr '\n' ' ' | head -c 200)"; fi
+    out="$(cli "$r" install "$r" --dry-run --yes --compliance none --base-url "$URL" --token "$DEVAUDIT_UAT_USER_TOKEN")"; rc=$?
+    written="$(cd "$r" && git status --porcelain | wc -l | tr -d ' ')"
+    if [ "$rc" = 0 ] && [ "$written" = 0 ]; then pass "an entitled user's dry-run install" "PAT accepted, exit 0, no files written"
+    else fail "an entitled user's dry-run install" "exit $rc, $written file(s) written: $(printf '%s' "$out" | grep -v 'npm notice' | tail -2 | tr '\n' ' ' | head -c 200)"; fi
   fi
 fi
 skip "push of one evidence file appears on a UAT release" "not automated yet: needs a UAT project and requirement fixture (DevAudit-Installer#1399 follow-up)"

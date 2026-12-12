@@ -24,7 +24,8 @@ cat > "$BIN/npx" <<'SH'
 case " $* " in
   *" --version "*) echo "${FAKE_NPX_VERSION:-9.9.9}" ;;
   *" --help "*) exit "${FAKE_HELP_EXIT:-0}" ;;
-  *" install "*) [ "${FAKE_INSTALL_FAIL:-}" = 1 ] && { echo "install broke" >&2; exit 1; }; echo done ;;
+  *" install "*) case "$*" in *"--base-url https://portal.example.test"*) ;; *) echo "no --base-url: would reach production" >&2; exit 1 ;; esac
+                 [ "${FAKE_INSTALL_FAIL:-}" = 1 ] && { echo "install broke" >&2; exit 1; }; echo done ;;
 esac
 SH
 cat > "$BIN/curl" <<'SH'

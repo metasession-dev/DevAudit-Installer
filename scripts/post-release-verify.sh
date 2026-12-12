@@ -85,8 +85,9 @@ fi
 
 echo "== 5. A dry-run install from the published package"
 if [ -z "$KEY" ] || [ -z "${DEVAUDIT_USER_TOKEN:-}" ]; then skip "install from the published package" "DEVAUDIT_RELEASE_READ_KEY and DEVAUDIT_USER_TOKEN are both needed"; else
-  r="$TMP/repo"; mkdir -p "$r" && git -C "$r" init -q && git -C "$r" -c user.email=prv@example.test -c user.name=prv commit -q --allow-empty -m init
-  out="$(cd "$r" && HOME="$TMP/home" NPM_CONFIG_USERCONFIG="$NPMRC" DEVAUDIT_BASE_URL="$BASE" npx --yes "@metasession.co/devaudit-cli@$VERSION" install "$r" --dry-run --yes --compliance none --token "$DEVAUDIT_USER_TOKEN" 2>&1)"; rc=$?
+  r="$TMP/repo"; mkdir -p "$r" && git -C "$r" init -q && echo '{"name":"verify","version":"1.0.0","private":true}' > "$r/package.json" \
+    && git -C "$r" remote add origin https://github.com/example-org/verify.git && git -C "$r" add -A && git -C "$r" -c user.email=prv@example.test -c user.name=prv commit -q -m init
+  out="$(cd "$r" && HOME="$TMP/home" NPM_CONFIG_USERCONFIG="$NPMRC" npx --yes "@metasession.co/devaudit-cli@$VERSION" install "$r" --dry-run --yes --compliance none --base-url "$BASE" --token "$DEVAUDIT_USER_TOKEN" 2>&1)"; rc=$?
   if [ "$rc" = 0 ]; then pass "install --dry-run from the published package" "exit 0"; else fail "install --dry-run from the published package" "exit $rc: $(printf '%s' "$out" | tail -2 | tr '\n' ' ' | head -c 200)"; fi
 fi
 
