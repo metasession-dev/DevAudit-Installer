@@ -1,6 +1,6 @@
 # DevAudit on DevAudit: self-governance onboarding plan
 
-**Status:** Proposed implementation plan
+**Status:** Proposed implementation plan. Tracked in [#1400](https://github.com/metasession-dev/DevAudit-Installer/issues/1400); on 2026-12-12 it was decided to proceed **in parallel with** the scripted release process (#1399), not before the Installer 2.1.0 release.
 **Scope:** DevAudit-Installer (this repo) and `devaudit` (the portal, `metasession-dev/devaudit`); a new self-hosted audit instance at `audit.devaudit.ai`
 **Audience:** Engineering, release reviewers, and prospective enterprise customers or auditors reviewing DevAudit's own compliance posture
 **Tracked:** devaudit-installer#917 (parent strategy issue, §5), devaudit-installer#932 (pre-release validation gate this plan reuses), devaudit-installer#941 (mocked-portal SDLC-lifecycle smoke test this plan requires)
@@ -102,7 +102,7 @@ Once this repository is itself a consumer syncing from the audit instance's trac
 
 No new work is required here; this phase just confirms the existing gate continues to run before any release that could touch this repo's own onboarded sync behaviour.
 
-**3b. Mocked-portal SDLC-lifecycle smoke test** (proposed, not yet built — devaudit-installer#941)
+**3b. Mocked-portal SDLC-lifecycle smoke test** (built: devaudit-installer#941, closed 2026-10-17; it is `tests/release-pipeline-e2e/run.sh`, run by `Template Lint` and by release validation. Re-check it against the description below before relying on 3c)
 
 3a proves sync mechanics; it says nothing about whether this repo's generated release-gate and close-out workflows correctly drive a project through the portal interaction points — which is precisely what Phase 1/2's worked examples depend on working correctly, every release, not just the one time they were manually walked through. Before Phase 3c can be trusted as a real signal, devaudit-installer#941 needs to be built:
 
@@ -137,7 +137,7 @@ Once Phases 1 and 2 are onboarded, every tracked requirement on either repositor
 - **Hosting ownership of `audit.devaudit.ai`** — who operates and pays for it (same team as production, or a separate arrangement) needs to be settled alongside provisioning.
 - **Sustained two-approver requirement** — if the team is genuinely one person at any point, §3 Loop 4's fallback (an external reviewer/advisor as the second signature) needs an actual named candidate before it's more than a policy statement.
 - **Framework clause registry exposure** (§2) is explicitly out of scope for this plan but tracked in devaudit-installer#917 §3 — revisit independently.
-- **devaudit-installer#941 is unstarted.** Phase 3c's trustworthiness as a signal depends on 3b existing; until #941 is built, Phase 1/2's worked examples are the only verification of the portal-interaction workflows, which is a one-time manual check, not a continuous one.
+- **Phase 3b exists, but 3c has not run.** devaudit-installer#941 is built (`tests/release-pipeline-e2e/run.sh`), so the lifecycle plumbing is verified on every release; Phase 3c's signal depends on the audit instance, which is not yet provisioned (#1400). Re-check 3b against its description above before treating 3c as continuous.
 
 ## 6. References
 

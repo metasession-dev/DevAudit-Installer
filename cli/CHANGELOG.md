@@ -19,6 +19,7 @@ All notable changes to `@metasession.co/devaudit-cli` are documented here. The C
 - A test design technique per acceptance criterion (Implementation Plan template and `test-scope.md`) and an environment and data readiness section in `test-execution-summary.md` (template and skill step 5b.0). For a HIGH-risk REQ, `validate-compliance-artifacts.sh` fails a blank or unknown technique and warns when the column or section is absent (#1395).
 
 ### Documentation
+- `docs/QA/TEST_PLAN.md`: the release process as a scripted plan: each exit gate with its evidence, today's automation status and the planned script (#1399), the post-release checks, and how the plan stays true (§10). `docs/devaudit-on-devaudit-onboarding.md`: the Phase 3b status corrected and the #1400 tracker linked.
 
 - Absorbed and deferred releases (#1388): `change-workflows.md`, `release-lineage-producer-contract.md`, `compliance-gates.md` and the sdlc-implementer skill now say that the portal supersedes at close-out only predecessors already deferred, so defer them first; how to supersede by hand; that a test-only PR must not carry `[REQ-NNN]`; and what `close-out-release.sh` does when the portal status is not `released`.
 
