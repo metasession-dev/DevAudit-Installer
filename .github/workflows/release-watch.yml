@@ -1,0 +1,48 @@
+# DevAudit-Installer#1399 R4 — watch each consumer's first update to a release for N days and post the table on the
+# tracking issue. Needs RELEASE_WATCH_CONSUMERS (the consumer list, one `owner/repo [stack]` per line: consumers are never
+# named in this repository, #1042) and RELEASE_WATCH_TOKEN (read access to those repositories). Without them it does nothing.
+name: Release watch
+
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to watch, without the leading v'
+        required: true
+      issue:
+        description: 'Tracking issue number'
+        required: true
+      days:
+        description: 'Days to keep watching'
+        required: false
+        default: '14'
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'self-hosted' }}
+    timeout-minutes: 15
+    env:
+      CONSUMERS: ${{ secrets.RELEASE_WATCH_CONSUMERS }}
+      WATCH_TOKEN: ${{ secrets.RELEASE_WATCH_TOKEN }}
+      # Scheduled runs watch the version and issue named in these repository variables (set when the release is cut).
+      WATCH_VERSION: ${{ inputs.version || vars.RELEASE_WATCH_VERSION }}
+      WATCH_ISSUE: ${{ inputs.issue || vars.RELEASE_WATCH_ISSUE }}
+      WATCH_DAYS: ${{ inputs.days || vars.RELEASE_WATCH_DAYS || '14' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Watch
+        run: |
+          if [ -z "$CONSUMERS" ] || [ -z "$WATCH_TOKEN" ] || [ -z "$WATCH_VERSION" ] || [ -z "$WATCH_ISSUE" ]; then
+            echo "::notice::Release watch is not configured (needs RELEASE_WATCH_CONSUMERS, RELEASE_WATCH_TOKEN, and a version and issue); nothing to do."
+            exit 0
+          fi
+          printf '%s\n' "$CONSUMERS" > "$RUNNER_TEMP/consumers"
+          GH_TOKEN="$WATCH_TOKEN" RW_CONSUMERS_FILE="$RUNNER_TEMP/consumers" RW_REPO="${{ github.repository }}" \
+            bash scripts/release-watch.sh "$WATCH_VERSION" --issue "$WATCH_ISSUE" --days "$WATCH_DAYS" > "$RUNNER_TEMP/watch.md"
+          cat "$RUNNER_TEMP/watch.md" >> "$GITHUB_STEP_SUMMARY"

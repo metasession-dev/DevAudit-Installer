@@ -46,6 +46,12 @@ on:
       - 'scripts/publish-to-portal.test.sh'
       - 'scripts/uat-smoke.sh'
       - 'scripts/uat-smoke.test.sh'
+      - 'scripts/uat-rehearsal.sh'
+      - 'scripts/uat-rehearsal.test.sh'
+      - 'scripts/post-release-verify.sh'
+      - 'scripts/post-release-verify.test.sh'
+      - 'scripts/release-watch.sh'
+      - 'scripts/release-watch.test.sh'
       - 'scripts/publish-public-docs.sh'
       - 'scripts/publish-public-docs.test.sh'
       - 'scripts/verify-npm-publication.sh'
@@ -88,6 +94,12 @@ on:
       - 'scripts/publish-to-portal.test.sh'
       - 'scripts/uat-smoke.sh'
       - 'scripts/uat-smoke.test.sh'
+      - 'scripts/uat-rehearsal.sh'
+      - 'scripts/uat-rehearsal.test.sh'
+      - 'scripts/post-release-verify.sh'
+      - 'scripts/post-release-verify.test.sh'
+      - 'scripts/release-watch.sh'
+      - 'scripts/release-watch.test.sh'
       - 'scripts/publish-public-docs.sh'
       - 'scripts/publish-public-docs.test.sh'
       - 'scripts/verify-npm-publication.sh'
@@ -277,6 +289,9 @@ jobs:
         run: |
           bash scripts/publish-to-portal.test.sh
           bash scripts/uat-smoke.test.sh
+          bash scripts/uat-rehearsal.test.sh
+          bash scripts/post-release-verify.test.sh
+          bash scripts/release-watch.test.sh
           bash scripts/publish-public-docs.test.sh
           bash scripts/verify-npm-publication.test.sh
 

@@ -65,6 +65,8 @@ out="$(run bash "$SCRIPT" publish-rc)"; rc=$?; check "publish-rc needs the publi
 # publish-rc on a small fixture tree, with a recording publish script
 FIX="$WORK/repo"; mkdir -p "$FIX"
 for d in plugin-sdk core cli plugins/devaudit-plugin-prisma plugins/devaudit-plugin-evidence-export sdlc; do mkdir -p "$FIX/$d"; echo "{\"name\":\"@metasession.co/devaudit-${d##*/}\",\"version\":\"2.0.0\",\"dependencies\":{\"@metasession.co/devaudit-core\":\"file:../core\",\"left-pad\":\"1.0.0\"}}" > "$FIX/$d/package.json"; done
+# plugin-sdk and sdlc have no "dependencies" at all: the version rewrite must still work (the first live run caught this).
+for d in plugin-sdk sdlc; do echo "{\"name\":\"@metasession.co/devaudit-$d\",\"version\":\"2.0.0\"}" > "$FIX/$d/package.json"; done
 cat > "$WORK/pub.sh" <<'SH'
 #!/usr/bin/env bash
 echo "$DEVAUDIT_PUBLISH_URL $(jq -r .version "$1/package.json") core=$(jq -r '.dependencies["@metasession.co/devaudit-core"] // "-"' "$1/package.json") left-pad=$(jq -r '.dependencies["left-pad"] // "-"' "$1/package.json")" >> "$LOG"
@@ -76,6 +78,7 @@ case "$RC" in 2.0.0-rc.*) ok "it prints an rc version of the base version" ;; *)
 log="$(cat "$WORK/log")"
 contains "every package is published to the UAT URL at the rc version" "https://uat.example.test $RC" "$log"
 check "six packages are published" 6 "$(grep -c '^https://uat.example.test' "$WORK/log")"
+check "all six are published at the rc version, none at the base version" 6 "$(grep -c "^https://uat.example.test $RC " "$WORK/log")"
 contains "internal dependencies are pinned to the rc, not a file: path" "core=^$RC" "$log"
 contains "other dependencies are untouched" "left-pad=1.0.0" "$log"
 echo ""; echo "Results: $PASS passed, $FAIL failed"; [ "$FAIL" -eq 0 ]

@@ -1,0 +1,69 @@
+# DevAudit-Installer#1399 R3 — verify a published release and post the record on its tracking issue.
+#
+# Runs when the Release workflow completes (a release created with GITHUB_TOKEN does not fire the `release` event, so
+# workflow_run is the trigger), or by hand for any version. A red run is the visible failure. Needs the repository
+# secret DEVAUDIT_RELEASE_READ_KEY (a registry read token) for the registry and install steps; without it those steps
+# are SKIP in the record, never PASS. DEVAUDIT_USER_TOKEN (optional) adds the dry-run install step.
+name: Post-release verification
+
+on:
+  workflow_run:
+    workflows: ['Release']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to verify, without the leading v (e.g. 2.1.0)'
+        required: true
+      issue:
+        description: 'Tracking issue number for the record (optional)'
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: post-release-verify
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v')) }}
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'self-hosted' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Verify
+        id: verify
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+          DEVAUDIT_RELEASE_READ_KEY: ${{ secrets.DEVAUDIT_RELEASE_READ_KEY }}
+          DEVAUDIT_USER_TOKEN: ${{ secrets.DEVAUDIT_USER_TOKEN }}
+          DEVAUDIT_BASE_URL: ${{ vars.DEVAUDIT_BASE_URL || 'https://devaudit.ai' }}
+          PRV_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${INPUT_VERSION:-${TAG#v}}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          set +e
+          bash scripts/post-release-verify.sh "$version" --record "$RUNNER_TEMP/record.md"
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/record.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      - name: Post the record on the tracking issue
+        if: always() && steps.verify.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.verify.outputs.version }}
+          INPUT_ISSUE: ${{ inputs.issue }}
+        run: |
+          [ -f "$RUNNER_TEMP/record.md" ] || exit 0
+          issue="$INPUT_ISSUE"
+          [ -n "$issue" ] || issue="$(gh issue list --state open --search "v$VERSION in:title" --json number,title --jq '[.[] | select(.title | test("[Rr]elease"))] | first | .number // empty')"
+          if [ -n "$issue" ]; then gh issue comment "$issue" --body-file "$RUNNER_TEMP/record.md"; else echo "::notice::No open release issue for v$VERSION; the record is in the run summary."; fi
+      - name: Fail the run when verification failed
+        if: steps.verify.outputs.rc != '0'
+        run: exit 1
