@@ -47,19 +47,19 @@ A pull request that touches no CLI test surface passes `Test (linux / node 22)` 
 
 | Gate | Threshold | Today | Target (issue) | Decided by |
 | --- | --- | --- | --- | --- |
-| Required checks on the release pull request (`Test (linux / node 22)`, `Semgrep`, `Template Lint`, consumer names, `Enforce GitFlow`, `Package contents`) | Green on the head commit, newest run | CI runs them; reading them into the record is by hand | `release-gate.sh` reads the newest run of each (R1) | the script |
-| macOS and Windows legs | Green. One rerun for a Windows timeout, recorded | `cli.yml` runs them on the promotion pull request and nightly; dispatching it earlier is by hand (`gh workflow run cli.yml --ref develop`) | `release-gate.sh` dispatches `cli.yml` for the candidate SHA and waits (R1) | the script |
-| Release validation | 0 FAIL; a written disposition for each WARN; consumer and layer 2b rows present | `scripts/release-validation.sh all` exists and is run by hand (about 20 minutes) | `release-gate.sh` runs it and parses the counts (R1) | the script for FAIL; **a person for each WARN's disposition** |
+| Required checks on the release pull request (`Test (linux / node 22)`, `Semgrep`, `Template Lint`, consumer names, `Enforce GitFlow`, `Package contents`) | Green on the head commit, newest run | `release-gate.sh` reads the checks of the release pull request and fails on any red check or any required check not reported (**scripted, R1**) | unchanged | the script |
+| macOS and Windows legs | Green. One rerun for a Windows timeout, recorded | `release-gate.sh` reads them from the pull request; `--dispatch-legs` dispatches `cli.yml` for `develop` when they have not run, and the gate is run again when it finishes (**scripted, R1**) | unchanged | the script |
+| Release validation | 0 FAIL; a written disposition for each WARN; consumer and layer 2b rows present | `release-gate.sh --run-validation` runs it, or `--validation-dir` with `--validated-sha` reads an earlier run proved for the candidate commit; it checks the counts and the consumer and layer 2b rows (**scripted, R1**) | unchanged | the script for FAIL; **a person for each WARN's disposition** |
 | Layer 2b coverage | Each changed surface exercised, or its WARN explained | as above | as above | a person for an explained WARN |
-| Cross-repository smoke | Every step passes | `scripts/uat-smoke.sh` (API level) exists and is run by hand; the install, Free-organisation stop and evidence-upload steps are by hand (portal `MANUAL_UAT.md` §H) | `uat-rehearsal.sh` publishes a release candidate to UAT, runs the smoke and the §H steps in a throwaway repository (R2) | the script |
-| Dependencies | Alerts classified; `npm audit --omit=dev` has no high or critical in any package | by hand | `release-gate.sh` runs the audit per package and lists alerts (R1) | the script for the audit; **a person for the classification** |
-| Open defects | None critical; each open `bug` issue dispositioned | by hand | `release-gate.sh` lists them (R1) | a person |
-| Version and changelog | The six packages share the version, the changelog is dated with `[Unreleased]` empty, the version is not already on the registry | by hand (release procedure, Phase 1) | `release-gate.sh` (R1) | the script |
+| Cross-repository smoke | Every step passes | `scripts/uat-rehearsal.sh` publishes a release candidate to UAT, runs the smoke, then the install (entitled), Free-answer and `doctor` steps in a throwaway repository, and writes the readiness record (**scripted, R2**). Not automated yet: pushing one evidence file onto a UAT release (needs a UAT project and requirement fixture); that step is SKIP in the record and `release-gate.sh` needs a written reason for it. The Free stop is asserted by the entitlement answer, as a dry run cannot prove it | the evidence-push step (#1399 follow-up) | the script |
+| Dependencies | Alerts classified; `npm audit --omit=dev` has no high or critical in any package | `release-gate.sh` runs `npm audit --omit=dev` in each package and reads the open Dependabot alerts; the classification is a written line `dependency:alerts: why` (**scripted, R1**) | unchanged | the script for the audit; **a person for the classification** |
+| Open defects | None critical; each open `bug` issue dispositioned | `release-gate.sh` lists the open `bug` issues and needs a written disposition for each (**scripted, R1**) | unchanged | a person |
+| Version and changelog | The six packages share the version, the changelog is dated with `[Unreleased]` empty, the version is not already on the registry | `release-gate.sh` checks the six packages, the dated changelog heading, the empty `[Unreleased]` and the registry (**scripted, R1**) | unchanged | the script |
 | The version, and go / no-go | Confirmed by the maintainer; recorded on the pull request | by hand, by design | unchanged: publishes are immutable, so a person confirms | **a person** |
 
 ## 5. Cross-repository smoke
 
-The steps are section H of the portal repository's `docs/QA/MANUAL_UAT.md`. **Target (R2):** `scripts/uat-rehearsal.sh` does them without a person, against UAT only: it publishes a release candidate, runs `scripts/uat-smoke.sh check <rc>`, then in a throwaway repository installs with an entitled organisation (files are written), installs with a Free organisation (it stops with the portal's message), runs `doctor`, and pushes one evidence file that must appear on a UAT release; it writes a readiness record (the release candidate, the UAT portal commit from `/api/health`, the tool versions). The UAT-only credentials are minted by the portal's `scripts/uat-mint-installer-smoke-credentials.mjs` and loaded into this repository's secrets by `scripts/load-uat-smoke-secrets.sh` (R7). Until R2 lands the steps are by hand.
+The steps are section H of the portal repository's `docs/QA/MANUAL_UAT.md`. **R2 (landed):** `scripts/uat-rehearsal.sh` does them without a person, against UAT only: it publishes a release candidate, runs `scripts/uat-smoke.sh check <rc>`, then in a throwaway repository installs with an entitled organisation (files are written), installs with a Free organisation (it stops with the portal's message), runs `doctor`, and pushes one evidence file that must appear on a UAT release; it writes a readiness record (the release candidate, the UAT portal commit from `/api/health`, the tool versions). The UAT-only credentials are minted by the portal's `scripts/uat-mint-installer-smoke-credentials.mjs` and loaded into this repository's secrets by `scripts/load-uat-smoke-secrets.sh` (R7). The evidence-push step is not automated yet.
 
 **What it cannot prove:** the CI subscription check (`check-entitlement.sh`) runs only against `devaudit.ai` hosts and passes with a warning anywhere else. A lapsed organisation failing CI is therefore proven by that script's shell tests, not against UAT.
 
@@ -88,18 +88,18 @@ The steps are in [`devaudit-release-procedure.md`](../devaudit-release-procedure
 **Go / no-go:**
 ```
 
-The table above is what `release-gate.sh` writes (R1); until it lands it is filled by hand. The release's tracking issue is generated from the changelog and the gate state (R5).
+The table above is what `release-gate.sh` writes (R1, landed): rows are filled from the gates and the *Go / no-go* line is left for the maintainer. The release's tracking issue is generated from the changelog and the gate state (R5).
 
-**After publishing, the post-release checks and the record** (portal strategy §12.2). Target: `post-release-verify.sh` runs when a release is published, checks 1 to 4, and posts the record on the tracking issue (R3); `release-watch.sh` does 6 (R4).
+**After publishing, the post-release checks and the record** (portal strategy §12.2). `post-release-verify.sh` runs when a release is published, does checks 1 to 4 and posts the record on the tracking issue (R3, landed); `release-watch.sh` does 6 (R4, landed). They need the repository's `DEVAUDIT_RELEASE_READ_KEY` (and `RELEASE_WATCH_TOKEN` for 6); a step whose input is missing is SKIP in the record, never a pass.
 
 | # | Check | Today | Target (issue) |
 | --- | --- | --- | --- |
-| 1 | `release.yml` is green; each of the six packages answers `npm view` at the new version; `gh release view` shows the release | `release.yml` verifies installability per package; the rest is by hand | R3 |
-| 2 | A clean `npx @metasession.co/devaudit-cli@<version> --version` and `--help` in a temporary directory | by hand | R3 |
-| 3 | `/docs` on the portal carries the release's documents (checked against the published files, not only an HTTP 200) | by hand | R3 |
-| 4 | `devaudit update` on a throwaway repository from the **published** package, then its `doctor` | by hand | R3 |
+| 1 | `release.yml` is green; each of the six packages answers `npm view` at the new version; `gh release view` shows the release | `release.yml` verifies installability per package; `post-release-verify.sh` does the rest (R3, scripted) | unchanged |
+| 2 | A clean `npx @metasession.co/devaudit-cli@<version> --version` and `--help` in a temporary directory | `post-release-verify.sh` (R3, scripted) | unchanged |
+| 3 | `/docs` on the portal carries the release's documents (checked against the published files, not only an HTTP 200) | `post-release-verify.sh` (R3, scripted) | unchanged |
+| 4 | `devaudit update` on a throwaway repository from the **published** package, then its `doctor` | `post-release-verify.sh` (R3, scripted) | unchanged |
 | 5 | Back-merge `main` into `develop`; close the issues by hand | `hotfix-backmerge.yml` and by hand | unchanged |
-| 6 | Watch the first consumer updates: each consumer's first pull request with the new version, and any issue they raise | by hand | R4 |
+| 6 | Watch the first consumer updates: each consumer's first pull request with the new version, and any issue they raise | `release-watch.sh` (R4, scripted) | unchanged |
 
 A failure is fixed forward with a new patch version.
 
@@ -120,7 +120,7 @@ Review this plan when a suite, a required check or the release procedure changes
 
 ## 10. How this plan stays true
 
-- **One list of gates.** The gates of §4 and the post-release checks of §6 are listed once, with an id, in `scripts/release-gates.tsv` (R1). `release-gate.sh` runs from it, the pull request's test record is rendered from it, and a contract test fails when a gate in this plan has no entry there or the reverse. A gate cannot be added or dropped from the process without the plan changing.
+- **One list of gates.** The gates of §4 and the post-release checks of §6 are listed once, with an id, in `scripts/release-gates.tsv` (R1; it lists the §4 gates today, and the §6 post-release checks follow with R6). `release-gate.sh` runs from it, the pull request's test record is rendered from it, and a contract test fails when a gate in this plan has no entry there or the reverse. A gate cannot be added or dropped from the process without the plan changing.
 - **Documents change with the scripts.** Each pull request that lands a script updates this plan (the status of its gates), the release procedure and the portal's strategy in the same change; the contract tests for the release procedure (`release-procedure-contract.test.sh` and the others) pin the rest.
 - **The tools are tested.** Each script has a shell test with stubbed `gh`, `npm` and `curl`, including its fail-closed cases, registered in `template-lint.yml`.
 - **No session needed.** The gate runs as a workflow on the promotion pull request; the post-release verification runs when a release is published.

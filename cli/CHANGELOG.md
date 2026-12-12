@@ -12,7 +12,7 @@ All notable changes to `@metasession.co/devaudit-cli` are documented here. The C
 ### Added
 
 - `devaudit doctor` `superseded-ticket-sync`: a ticket the repository marks SUPERSEDED whose portal release is not superseded is reported, with guidance for an admin supersede (#1390).
-
+- `scripts/release-gate.sh <version>` and `scripts/release-gates.tsv`: the pre-release gate. It decides each automated exit gate of `docs/QA/TEST_PLAN.md` §4 from evidence, lists what a person must still decide, fails closed and writes the Test record (#1399, R1).
 - `contracts/entitlement.schema.json`: the one description of the `GET /api/entitlement` answer, tested against the CLI type, `check-entitlement.sh` and its own examples (#1392).
 - `scripts/uat-smoke.sh` and the `UAT smoke` workflow: publish a release candidate to the UAT registry and check UAT (health, refusals, entitled and Free answers, `npx` install); nightly when `UAT_SMOKE_ENABLED` is `true` (#1393).
 - One installed fixture per onboarding preset in the CLI tests, and a nightly run of the macOS and Windows legs on `develop` (#1394).
