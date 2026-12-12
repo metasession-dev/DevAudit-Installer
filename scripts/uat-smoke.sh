@@ -39,6 +39,8 @@ publish_rc() {
   base="$(jq -r .version "$ROOT/cli/package.json")"; base="${base%%-*}"
   rc="${base}-rc.$(date -u +%Y%m%d%H%M%S)"
   work="$(mktemp -d)"; trap 'rm -rf "${work:-}"' EXIT
+  # core copies ../contracts/*.schema.json into its dist and cli bundles ../contracts/frameworks, so the copy carries contracts/ too.
+  mkdir -p "$work/contracts" && cp -R "$ROOT/contracts/." "$work/contracts/"
   for d in plugin-sdk core cli plugins/devaudit-plugin-prisma plugins/devaudit-plugin-evidence-export sdlc; do
     mkdir -p "$work/$d"
     (cd "$ROOT/$d" && tar --exclude=node_modules --exclude=dist -cf - .) | (cd "$work/$d" && tar -xf -)
@@ -46,8 +48,9 @@ publish_rc() {
   # The published tarballs depend on the rc, not a file: path (release.yml does the same with the release version).
   for d in $(cd "$work" && ls -d plugin-sdk core cli plugins/* sdlc); do
     jq --arg v "$rc" '.version = $v
-      | (.dependencies // {}) |= with_entries(if (.key|startswith("@metasession.co/devaudit-")) then .value = "^" + $v else . end)' \
-      "$work/$d/package.json" > "$work/$d/package.json.tmp" && mv "$work/$d/package.json.tmp" "$work/$d/package.json"
+      | if .dependencies then .dependencies |= with_entries(if (.key|startswith("@metasession.co/devaudit-")) then .value = "^" + $v else . end) else . end' \
+      "$work/$d/package.json" > "$work/$d/package.json.tmp" && mv "$work/$d/package.json.tmp" "$work/$d/package.json" \
+      || { echo "uat-smoke: could not set the rc version in $d/package.json" >&2; exit 1; }
   done
   for d in plugin-sdk core cli plugins/devaudit-plugin-prisma plugins/devaudit-plugin-evidence-export sdlc; do
     echo "publishing $d@$rc to $URL" >&2
